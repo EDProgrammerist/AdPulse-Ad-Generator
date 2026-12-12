@@ -1,0 +1,54 @@
+{
+  "skills": {
+    "clerk": {
+      "commit": "f25dff657c833aba94556b4b117272c1975e04f5",
+      "computedHash": "1ce4e78b0b8c48cab3ffc5777e499970176e0ef6a9f2ebf4539bf1ba7ea3cdcf",
+      "skillPath": "skills/clerk/SKILL.md",
+      "source": "clerk/skills",
+      "sourceType": "github"
+    },
+    "clerk-billing": {
+      "commit": "f25dff657c833aba94556b4b117272c1975e04f5",
+      "computedHash": "c0d175b12dc1757e6e7a41afa1bf5d5194c53cce7030aaedeebbf11f0b45cd83",
+      "skillPath": "skills/clerk-billing/SKILL.md",
+      "source": "clerk/skills",
+      "sourceType": "github"
+    },
+    "clerk-nextjs-patterns": {
+      "commit": "f25dff657c833aba94556b4b117272c1975e04f5",
+      "computedHash": "838c8b8f8b127bfe967d2429381f7d4bf77f37506e17b9bd2499bce4805a4a63",
+      "skillPath": "skills/clerk-nextjs-patterns/SKILL.md",
+      "source": "clerk/skills",
+      "sourceType": "github"
+    },
+    "clerk-orgs": {
+      "commit": "f25dff657c833aba94556b4b117272c1975e04f5",
+      "computedHash": "2c3152a1a2d329042c3afecd99c9e257e957d56407e50f10410fc30216936d7a",
+      "skillPath": "skills/clerk-orgs/SKILL.md",
+      "source": "clerk/skills",
+      "sourceType": "github"
+    },
+    "clerk-setup": {
+      "commit": "f25dff657c833aba94556b4b117272c1975e04f5",
+      "computedHash": "bc9af918d18cd2a76b1eccc2c11ffa6c1f3b31c3e8204f83b60b216b8e26cfdf",
+      "skillPath": "skills/clerk-setup/SKILL.md",
+      "source": "clerk/skills",
+      "sourceType": "github"
+    },
+    "cloudinary-next": {
+      "commit": "e6b5b1734eaf22c1b85cd73b33d182eec0161c10",
+      "computedHash": "646c4f72560c325fce2f58ac2a6fa6505c9885ef185b1cd142427af6a987037a",
+      "skillPath": "skills/frameworks/cloudinary-next/SKILL.md",
+      "source": "cloudinary-devs/skills",
+      "sourceType": "github"
+    },
+    "cloudinary-upload": {
+      "commit": "e6b5b1734eaf22c1b85cd73b33d182eec0161c10",
+      "computedHash": "76e3ef367ae47814f103f33c5546f760305562436800432c7af1fbef7af32f32",
+      "skillPath": "skills/platform/cloudinary-upload/SKILL.md",
+      "source": "cloudinary-devs/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
