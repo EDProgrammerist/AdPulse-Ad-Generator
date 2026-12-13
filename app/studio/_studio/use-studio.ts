@@ -1,20 +1,23 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { Chat, ProductPhoto, Ratio, Variation } from "@/lib/data/studio/types";
+import type { EditAction, EditStatus, EditSubmission } from "@/lib/actions/ad-edits";
+import type { Chat, Message, ProductPhoto, Ratio } from "@/lib/data/studio/types";
 import { maxPromptLength, photoFile, savedImagePath, type StudioSubmission } from "@/lib/studio/uploads";
-import { isActiveVariation, variationLabel, type StudioVariation, type StudioVariations } from "@/lib/studio/variations";
-import { readVariations, retryVariation, submitStudioBrief, uploadProductPhoto } from "./requests";
+import { isActiveVariation, type StudioVariation, type StudioVariations } from "@/lib/studio/variations";
+import { readVariations, retryVariation, saveSelection, submitStudioBrief, submitStudioEdit, uploadProductPhoto } from "./requests";
+import { resultGroups, studioVersions } from "./versions";
 
 type Draft = {
   prompt: string;
   photo?: ProductPhoto | null;
   submission?: StudioSubmission;
+  editSubmission?: EditSubmission;
+  action?: EditAction;
   error?: string;
   uploading?: boolean;
   saving?: boolean;
 };
-type Selection = { variationId?: string; ratio?: Ratio };
 const emptyDraft: Draft = { prompt: "" };
 const statusOrder = { queued: 0, running: 1, succeeded: 2, failed: 2 } as const;
 
@@ -24,25 +27,51 @@ function latestVariation(current: StudioVariation, incoming: StudioVariation) {
   return current;
 }
 
-function updateVariations(chats: readonly Chat[], chatId: string, messageId: string, incoming: StudioVariations) {
-  return chats.map(chat => chat.id !== chatId ? chat : { ...chat, messages: chat.messages.map(message => {
-    if (message.id !== messageId) return message;
-    const existing = message.variations;
-    const variations: StudioVariations = existing
-      ? [latestVariation(existing[0], incoming[0]), latestVariation(existing[1], incoming[1])] : incoming;
-    return { ...message, variations };
-  }) });
+function applyEditSelection(chat: Chat, edit: EditStatus, allowSelection: boolean) {
+  if (!allowSelection) return chat;
+  if (!chat.selectedAssetId && edit.selectedAssetId === edit.sourceAssetId) {
+    return { ...chat, selectedAssetId: edit.sourceAssetId };
+  }
+  if (edit.attempt.status === "succeeded" && edit.selectedAssetId === edit.attempt.assetId
+    && (!chat.selectedAssetId || chat.selectedAssetId === edit.sourceAssetId)) {
+    return { ...chat, selectedAssetId: edit.attempt.assetId };
+  }
+  return chat;
+}
+
+function updateVariations(chats: readonly Chat[], chatId: string, messageId: string, incoming: StudioVariations | EditStatus,
+  allowSelection: boolean) {
+  return chats.map(chat => {
+    if (chat.id !== chatId) return chat;
+    const messages = chat.messages.map(message => {
+      if (message.id !== messageId) return message;
+      if (!Array.isArray(incoming)) {
+        if (message.edit && latestVariation(message.edit.attempt, incoming.attempt) === message.edit.attempt) return message;
+        return { ...message, edit: incoming };
+      }
+      const existing = message.variations;
+      const variations: StudioVariations = existing
+        ? [latestVariation(existing[0], incoming[0]), latestVariation(existing[1], incoming[1])] : incoming;
+      return { ...message, variations };
+    });
+    const updated = { ...chat, messages };
+    if (Array.isArray(incoming) || messages.find(message => message.id === messageId)?.edit !== incoming) return updated;
+    return applyEditSelection(updated, incoming, allowSelection);
+  });
 }
 
 export function useStudio(initialChats: readonly Chat[]) {
   const [chats, setChats] = useState(initialChats);
   const [chatId, setChatId] = useState(initialChats[0]?.id ?? "draft");
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
-  const [selections, setSelections] = useState<Record<string, Selection>>({});
+  const [ratios, setRatios] = useState<Record<string, Ratio>>({});
+  const [selectionErrors, setSelectionErrors] = useState<Record<string, string>>({});
   const [pollErrors, setPollErrors] = useState<Record<string, string>>({});
   const uploads = useRef(new Map<string, AbortController>());
   const saves = useRef(new Map<string, AbortController>());
   const retryRequests = useRef(new Map<string, AbortController>());
+  const selectionWrites = useRef(new Map<string, Promise<void>>());
+  const selectionRevisions = useRef(new Map<string, number>());
 
   useEffect(() => {
     const activeUploads = uploads.current;
@@ -62,36 +91,31 @@ export function useStudio(initialChats: readonly Chat[]) {
   const messages = chat?.messages ?? [];
   const draft = drafts[chatId] ?? emptyDraft;
   const photo = draft.photo === undefined ? chat?.photo : draft.photo;
-  const selection = selections[chatId] ?? { variationId: chat?.selectedAssetId };
-  const latest = messages.findLast(message => message.variations || message.generation);
-  const previewStatus = latest?.variations?.find(isActiveVariation)?.status
+  const latest = messages.findLast(message => message.edit || message.variations || message.generation);
+  const previewStatus = latest?.edit?.attempt.status ?? latest?.variations?.find(isActiveVariation)?.status
     ?? latest?.variations?.[0].status ?? latest?.generation?.status;
-  const completed = messages.flatMap((message): { variations: readonly Variation[]; ratio: Ratio }[] => {
-    if (message.variations) {
-      const available = message.variations.flatMap(variation => variation.status === "succeeded" ? [{
-        id: variation.assetId, label: variationLabel(variation.slot), alt: variationLabel(variation.slot),
-        src: savedImagePath(variation.assetId),
-      }] : []);
-      return available.length ? [{ variations: available, ratio: "1:1" }] : [];
-    }
-    return message.generation?.status === "succeeded" ? [{ variations: message.generation.variations, ratio: "Portrait" }] : [];
-  });
-  const selectedResult = completed.find(group => group.variations.some(variation => variation.id === selection.variationId)) ?? completed.at(-1);
-  const selectedGroup = selectedResult?.variations;
-  const selected = selectedGroup?.find(variation => variation.id === selection.variationId) ?? selectedGroup?.[0];
-  const canSubmit = Boolean(photo && draft.prompt.trim() && draft.prompt.trim().length <= maxPromptLength
+  const completed = resultGroups(messages);
+  const versions = studioVersions(completed);
+  const selectedResult = completed.find(group => group.variations.some(variation => variation.id === chat?.selectedAssetId)) ?? completed.at(-1);
+  const selected = versions.find(version => version.id === chat?.selectedAssetId)
+    ?? versions.find(version => version.id === selectedResult?.variations[0]?.id);
+  const action = draft.action;
+  const canSubmit = Boolean((action ? selected : photo) && draft.prompt.trim() && draft.prompt.trim().length <= maxPromptLength
     && !draft.saving && !draft.uploading);
 
-  const activeMessages = messages.filter(message => message.variations?.some(isActiveVariation)).map(message => message.id).join(",");
+  const activeMessages = messages.filter(message => message.edit ? isActiveVariation(message.edit.attempt)
+    : message.variations?.some(isActiveVariation)).map(message => message.id).join(",");
   useEffect(() => {
     if (!activeMessages) return;
     const controller = new AbortController();
     const timers = new Map<string, number>();
     async function poll(messageId: string) {
+      const revision = selectionRevisions.current.get(chatId);
       try {
         const variations = await readVariations(messageId, controller.signal);
         if (controller.signal.aborted) return;
-        setChats(current => updateVariations(current, chatId, messageId, variations));
+        const allowSelection = revision === selectionRevisions.current.get(chatId) && !selectionWrites.current.has(chatId);
+        setChats(current => updateVariations(current, chatId, messageId, variations, allowSelection));
         setPollErrors(current => {
           if (!current[messageId]) return current;
           const next = { ...current };
@@ -117,9 +141,11 @@ export function useStudio(initialChats: readonly Chat[]) {
     if (retryRequests.current.has(attemptId)) throw new Error("This variation is already being retried.");
     const controller = new AbortController();
     retryRequests.current.set(attemptId, controller);
+    const revision = selectionRevisions.current.get(chatId);
     try {
       const variations = await retryVariation(attemptId, controller.signal);
-      if (!controller.signal.aborted) setChats(current => updateVariations(current, chatId, messageId, variations));
+      const allowSelection = revision === selectionRevisions.current.get(chatId) && !selectionWrites.current.has(chatId);
+      if (!controller.signal.aborted) setChats(current => updateVariations(current, chatId, messageId, variations, allowSelection));
     } finally {
       retryRequests.current.delete(attemptId);
     }
@@ -162,7 +188,12 @@ export function useStudio(initialChats: readonly Chat[]) {
   }
 
   async function submit() {
-    if (!canSubmit || !photo || saves.current.has(chatId) || uploads.current.has(chatId)) return;
+    if (!canSubmit || saves.current.has(chatId) || uploads.current.has(chatId)) return;
+    if (action && selected && chat) {
+      await submitEdit(action, selected.id);
+      return;
+    }
+    if (!photo) return;
     const pending: StudioSubmission = draft.submission ?? {
       requestId: crypto.randomUUID(),
       chatId: chat?.id,
@@ -196,6 +227,60 @@ export function useStudio(initialChats: readonly Chat[]) {
     }
   }
 
+  async function submitEdit(action: EditAction, sourceAssetId: string) {
+    const prior = draft.editSubmission;
+    const pending = prior?.sourceAssetId === sourceAssetId ? prior : {
+      chatId, sourceAssetId, action, prompt: draft.prompt.trim(), requestId: crypto.randomUUID(),
+    };
+    const controller = new AbortController();
+    const revision = selectionRevisions.current.get(chatId);
+    saves.current.set(chatId, controller);
+    updateDraft({ saving: true, editSubmission: pending, error: undefined });
+    try {
+      await selectionWrites.current.get(chatId)?.catch(() => undefined);
+      if (controller.signal.aborted) return;
+      const saved = await submitStudioEdit(pending, controller.signal);
+      if (controller.signal.aborted) return;
+      const allowSelection = revision === selectionRevisions.current.get(chatId) && !selectionWrites.current.has(chatId);
+      setChats(previous => {
+        const existing = previous.find(item => item.id === chatId);
+        if (!existing) return previous;
+        const message: Message = { id: saved.messageId, role: "user", time: saved.messageTime, text: pending.prompt, edit: saved.edit };
+        if (existing.messages.some(item => item.id === message.id)) {
+          return updateVariations(previous, chatId, message.id, saved.edit, allowSelection);
+        }
+        const updated = applyEditSelection({ ...existing, time: saved.chatTime, messages: [...existing.messages, message] }, saved.edit, allowSelection);
+        return [updated, ...previous.filter(item => item.id !== chatId)];
+      });
+      updateDraft({ prompt: "", editSubmission: undefined, saving: false });
+    } catch (error) {
+      if (!controller.signal.aborted) updateDraft({ saving: false, error: error instanceof Error ? error.message : "Couldn’t save the edit. Try again." });
+    } finally {
+      if (saves.current.get(chatId) === controller) saves.current.delete(chatId);
+    }
+  }
+
+  function selectVariation(assetId: string) {
+    const revision = (selectionRevisions.current.get(chatId) ?? 0) + 1;
+    selectionRevisions.current.set(chatId, revision);
+    setChats(previous => previous.map(item => item.id === chatId ? { ...item, selectedAssetId: assetId } : item));
+    setSelectionErrors(previous => ({ ...previous, [chatId]: "" }));
+    const previous = selectionWrites.current.get(chatId);
+    const write = (async () => {
+      await previous?.catch(() => undefined);
+      if (selectionRevisions.current.get(chatId) !== revision) return;
+      await saveSelection(chatId, assetId, AbortSignal.timeout(25_000));
+    })();
+    selectionWrites.current.set(chatId, write);
+    void write.catch((error: unknown) => {
+      if (selectionRevisions.current.get(chatId) === revision) setSelectionErrors(previous => ({ ...previous,
+        [chatId]: error instanceof Error ? error.message : "Couldn’t save your selection.",
+      }));
+    }).finally(() => {
+      if (selectionWrites.current.get(chatId) === write) selectionWrites.current.delete(chatId);
+    });
+  }
+
   function newChat() {
     if (!chat && !saves.current.has(chatId)) {
       cancelUpload();
@@ -205,8 +290,8 @@ export function useStudio(initialChats: readonly Chat[]) {
   }
 
   return {
-    chats, chatId, messages, draft, photo, previewStatus, selected, selectedGroup, canSubmit, pollErrors, retry,
-    ratio: selection.ratio ?? selectedResult?.ratio ?? "Portrait",
+    chats, chatId, messages, draft, photo, previewStatus, selected, versions, canSubmit, pollErrors, retry, action,
+    selectionError: selectionErrors[chatId], ratio: ratios[chatId] ?? selectedResult?.ratio ?? "Portrait",
     choosePhoto,
     cancelUpload,
     removePhoto() {
@@ -214,14 +299,15 @@ export function useStudio(initialChats: readonly Chat[]) {
       cancelUpload();
       updateDraft({ photo: null, submission: undefined, error: undefined });
     },
-    setPrompt: (prompt: string) => updateDraft({ prompt, submission: undefined, error: undefined }),
+    setPrompt: (prompt: string) => updateDraft({ prompt, submission: undefined, editSubmission: undefined, error: undefined }),
+    setAction(next: EditAction | undefined) {
+      if (!saves.current.has(chatId) && action !== next) updateDraft({ action: next, editSubmission: undefined, error: undefined });
+    },
     openChat: setChatId,
     newChat,
-    selectVariation(variationId: string) {
-      setSelections(previous => ({ ...previous, [chatId]: { ...selection, variationId } }));
-    },
+    selectVariation,
     resize(ratio: Ratio) {
-      setSelections(previous => ({ ...previous, [chatId]: { ...selection, ratio } }));
+      setRatios(previous => ({ ...previous, [chatId]: ratio }));
     },
     submit,
   };

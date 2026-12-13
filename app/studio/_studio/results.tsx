@@ -6,6 +6,7 @@ import { ratioDimensions } from "@/lib/data/studio/export-image";
 import { savedImagePath } from "@/lib/studio/uploads";
 import { type StudioVariation, variationLabel } from "@/lib/studio/variations";
 import { ratios, type Generation, type Ratio, type Variation } from "@/lib/data/studio/types";
+import type { StudioVersion } from "./versions";
 import styles from "./studio.module.css";
 
 export const statusCopy = {
@@ -33,16 +34,17 @@ export function VariationStrip({ variations, selectedId, label, onSelect }: {
 const placeholderState = { queued: "waiting", running: "loading", failed: "failed" } as const;
 const variationStatus = { queued: "Waiting", running: "Generating", succeeded: "Done", failed: "Failed" } as const;
 
-export function VariationTile({ variation, selectedId, onSelect, onRetry }: {
+export function VariationTile({ variation, label: actionLabel, selectedId, onSelect, onRetry }: {
   variation: StudioVariation;
+  label?: string;
   selectedId?: string;
   onSelect: (id: string) => void;
   onRetry: (attemptId: string) => Promise<void>;
 }) {
   const [retrying, setRetrying] = useState(false);
   const [error, setError] = useState("");
-  const { status, slot, attemptId } = variation;
-  const label = variationLabel(slot);
+  const { status, attemptId } = variation;
+  const label = actionLabel ?? variationLabel(variation.slot);
 
   async function retry() {
     setRetrying(true);
@@ -77,15 +79,16 @@ export function VariationTile({ variation, selectedId, onSelect, onRetry }: {
   );
 }
 
-export function Preview({ selected, variations, generationStatus, ratio, resizing, downloading,
-  downloadError, onSelect, onEdit, onResize, onRatio, onDownload, ratioPicker }: {
+export function Preview({ selected, versions, generationStatus, ratio, resizing, downloading,
+  downloadError, selectionError, onSelect, onEdit, onResize, onRatio, onDownload, ratioPicker }: {
   selected?: Variation;
-  variations?: readonly Variation[];
+  versions: readonly StudioVersion[];
   generationStatus?: Generation["status"];
   ratio: Ratio;
   resizing: boolean;
   downloading: boolean;
   downloadError: string;
+  selectionError?: string;
   onSelect: (id: string) => void;
   onEdit: () => void;
   onResize: () => void;
@@ -108,9 +111,6 @@ export function Preview({ selected, variations, generationStatus, ratio, resizin
         <div className={styles.previewBarcode}><Barcode vertical /></div>
       </div>
 
-      {variations && <VariationStrip variations={variations} selectedId={selected?.id}
-        label="Preview variations" onSelect={onSelect} />}
-
       <div className={styles.previewActions}>
         <Button variant="secondary" shape="field" disabled={!selected} onClick={onEdit}><Pencil aria-hidden /> EDIT</Button>
         <Button variant="secondary" shape="field" disabled={!selected} onClick={onResize}
@@ -130,6 +130,17 @@ export function Preview({ selected, variations, generationStatus, ratio, resizin
         </div>
       )}
       {downloadError && <p className={styles.error} role="alert">{downloadError}</p>}
+      {versions.length > 0 && <section aria-labelledby="studio-versions">
+        <h3 id="studio-versions" className={styles.versionHeading}>Versions</h3>
+        <ul className={styles.versionList}>
+          {versions.map(version => <li key={version.id} className={styles.versionTile}>
+            <SelectableMedia src={version.thumbnail ?? version.src} label={version.label}
+              selected={version.id === selected?.id} onSelect={() => onSelect(version.id)} />
+            <span>{version.label}{version.parentLabel && <small>From {version.parentLabel}</small>}</span>
+          </li>)}
+        </ul>
+      </section>}
+      {selectionError && <p className={styles.error} role="alert">{selectionError}</p>}
     </Panel>
   );
 }

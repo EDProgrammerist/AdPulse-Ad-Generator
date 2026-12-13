@@ -201,6 +201,7 @@
 .composerActions > button:first-child { min-inline-size: var(--size-144); }
 .composer[data-empty="true"] .composerActions { justify-content: start; padding-inline: 0; }
 .composerActions button, .previewActions button { min-block-size: var(--size-40); }
+.editAction[aria-pressed="true"] { background: var(--ghost); border-color: var(--outline); }
 .attachment {
   display: flex;
   gap: var(--size-12);
@@ -224,8 +225,11 @@
 .previewFrame { position: relative; aspect-ratio: var(--preview-ratio); }
 .previewBarcode { line-height: 0; }
 .previewBarcode > span { block-size: var(--size-12); inline-size: var(--size-206); }
-.preview > .variations { margin-inline: var(--size-28); }
-.preview > .variations button { aspect-ratio: 1.12; }
+.versionHeading { margin-block-end: var(--size-12); font-size: var(--size-16); font-weight: var(--weight-medium); }
+.versionList { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--size-12); }
+.versionTile { min-inline-size: 0; display: grid; align-content: start; gap: var(--size-4); font-size: var(--size-14); }
+.versionTile button { inline-size: 100%; aspect-ratio: 1.12; }
+.versionTile small { display: block; color: var(--outline); }
 .previewActions { justify-content: space-between; }
 .previewActions > button { flex: 1; min-inline-size: max-content; min-block-size: var(--size-44); }
 

@@ -1,5 +1,6 @@
 import type { StaticImageData } from "next/image";
 import type { StudioVariations } from "@/lib/studio/variations";
+import type { EditStatus } from "@/lib/actions/ad-edits";
 
 export type StudioImage = {
   src: StaticImageData | string;
@@ -25,6 +26,7 @@ export type Message = {
   photo?: ProductPhoto;
   generation?: Generation;
   variations?: StudioVariations;
+  edit?: EditStatus;
 };
 
 export type Chat = {

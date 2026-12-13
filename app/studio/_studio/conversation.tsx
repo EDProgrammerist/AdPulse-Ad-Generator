@@ -1,11 +1,14 @@
-import { Crop, Pencil, Plus, Send, Sparkles, UserRound, X, Zap } from "lucide-react";
+import { Crop, Eraser, Image, Pencil, Plus, Send, Sparkles, UserRound, X, Zap } from "lucide-react";
 import { type FormEvent, type Ref, useRef } from "react";
 import { Badge, Button, Field, IconButton } from "@/components/ui/controls";
 import { ActionCard, Brand, Media, Panel } from "@/components/ui/presentation";
 import type { Message, ProductPhoto } from "@/lib/data/studio/types";
+import { editActions, editDetails, type EditAction } from "@/lib/actions/ad-edits";
 import { maxPromptLength } from "@/lib/studio/uploads";
 import { statusCopy, VariationStrip, VariationTile } from "./results";
 import styles from "./studio.module.css";
+
+const actionIcons = { edit: Pencil, background: Image, remove: Eraser };
 
 function ChatMessage({ message, selectedId, showPhoto, pollError, onSelect, onRetry }: {
   message: Message;
@@ -42,18 +45,25 @@ function ChatMessage({ message, selectedId, showPhoto, pollError, onSelect, onRe
         {message.variations && <div className={styles.liveVariations} role="group" aria-label="Ad variations">
           {message.variations.map(variation => <VariationTile key={variation.attemptId} variation={variation}
             selectedId={selectedId} onSelect={onSelect} onRetry={id => onRetry(message.id, id)} />)}
-          {pollError && <p className={styles.error} role="status">{pollError}</p>}
         </div>}
+        {message.edit && <div className={styles.liveVariations}>
+          <VariationTile key={message.edit.attempt.attemptId} variation={message.edit.attempt}
+            label={editDetails[message.edit.action].label} selectedId={selectedId} onSelect={onSelect}
+            onRetry={id => onRetry(message.id, id)} />
+        </div>}
+        {pollError && <p className={styles.error} role="status">{pollError}</p>}
       </div>
     </li>
   );
 }
 
-export function Conversation({ messages, selectedId, prompt, photo, error, uploading, saving, pollErrors,
+export function Conversation({ messages, selectedId, selectedLabel, action, prompt, photo, error, uploading, saving, pollErrors,
   canSubmit, resizing, promptRef, onPhoto, onCancelUpload, onRemove, onPrompt, onSubmit, onSelect,
-  onRetry, onEdit, onResize, onNew }: {
+  onRetry, onAction, onResize, onNew }: {
   messages: readonly Message[];
   selectedId?: string;
+  selectedLabel?: string;
+  action?: EditAction;
   prompt: string;
   photo?: ProductPhoto | null;
   error?: string;
@@ -70,13 +80,14 @@ export function Conversation({ messages, selectedId, prompt, photo, error, uploa
   onSubmit: () => void;
   onSelect: (id: string) => void;
   onRetry: (messageId: string, attemptId: string) => Promise<void>;
-  onEdit: () => void;
+  onAction: (action: EditAction | undefined) => void;
   onResize: () => void;
   onNew: () => void;
 }) {
   const upload = useRef<HTMLInputElement>(null);
   const empty = messages.length === 0;
-  const promptLabel = "Describe your ad";
+  const promptLabel = action ? editDetails[action].prompt : "Describe your ad";
+  const SubmitIcon = action ? actionIcons[action] : Sparkles;
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -102,7 +113,7 @@ export function Conversation({ messages, selectedId, prompt, photo, error, uploa
             event.currentTarget.value = "";
             if (file) onPhoto(file);
           }} />
-        {photo ? (
+        {action ? <p className={styles.attachment}>Editing {selectedLabel}</p> : photo ? (
           <div className={styles.attachment}>
             <span className={styles.chatImage}><Media src={photo.src} alt={photo.alt} kind="tile" /></span>
             <span>{photo.name}</span>
@@ -116,18 +127,29 @@ export function Conversation({ messages, selectedId, prompt, photo, error, uploa
             <IconButton label="Cancel product photo upload" onClick={onCancelUpload}><X aria-hidden /></IconButton>
           </div>
         )}
-        {saving && <p role="status">Verifying photo and saving chat…</p>}
+        {saving && <p role="status">{action ? "Saving your edit…" : "Verifying photo and saving chat…"}</p>}
         {error && <p className={styles.error} role="alert">{error}</p>}
 
         <Field multiline label={promptLabel} ref={promptRef} rows={1} maxLength={maxPromptLength} value={prompt} readOnly={saving}
           onChange={event => onPrompt(event.target.value)} placeholder={`${promptLabel}…`}
-          icon={<IconButton label="Choose product photo" disabled={saving} onClick={() => upload.current?.click()}><Plus aria-hidden /></IconButton>}
+          icon={action ? undefined : <IconButton label="Choose product photo" disabled={saving} onClick={() => upload.current?.click()}><Plus aria-hidden /></IconButton>}
           trailing={<IconButton label="Send prompt" type="submit" disabled={!canSubmit}><Send aria-hidden /></IconButton>} />
 
         <div className={styles.composerActions}>
-          <Button type="submit" variant="action" shape="field" disabled={!canSubmit} busy={saving}><Sparkles aria-hidden /> GENERATE</Button>
+          <Button type="submit" variant="action" shape="field" disabled={!canSubmit} busy={saving}>
+            <SubmitIcon aria-hidden />{action ? `Apply ${editDetails[action].label.toLowerCase()}` : "GENERATE"}
+          </Button>
           {!empty && <>
-            <Button variant="secondary" shape="field" disabled={!selectedId} onClick={onEdit}><Pencil aria-hidden /> EDIT</Button>
+            {action && <Button variant="secondary" shape="field" disabled={saving} onClick={() => onAction(undefined)}>
+              <Sparkles aria-hidden /> GENERATE MODE
+            </Button>}
+            {editActions.map(mode => {
+              const Icon = actionIcons[mode];
+              return <Button key={mode} variant="secondary" shape="field" disabled={!selectedId || saving}
+                aria-pressed={mode === action} className={styles.editAction} onClick={() => onAction(mode)}>
+                <Icon aria-hidden /> {editDetails[mode].label.toUpperCase()}
+              </Button>;
+            })}
             <Button variant="secondary" shape="field" disabled={!selectedId} onClick={onResize}
               aria-expanded={resizing} aria-controls={resizing ? "studio-ratios" : undefined}><Crop aria-hidden /> RESIZE</Button>
             <Button variant="secondary" shape="field" onClick={onNew}><Plus aria-hidden /> NEW CHAT</Button>

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { exportImage } from "@/lib/data/studio/export-image";
 import type { Chat } from "@/lib/data/studio/types";
+import type { EditAction } from "@/lib/actions/ad-edits";
 import { Conversation } from "./conversation";
 import { ChatHistory, StudioHeader } from "./navigation";
 import { Preview } from "./results";
@@ -50,6 +51,11 @@ export function Studio({ chats }: { chats: readonly Chat[] }) {
     setResizeChat(resizing ? undefined : studio.chatId);
   }
 
+  function selectAction(action: EditAction | undefined) {
+    studio.setAction(action);
+    prompt.current?.focus();
+  }
+
   async function download() {
     if (!studio.selected || downloadChat) return;
     const chatId = studio.chatId;
@@ -81,17 +87,17 @@ export function Studio({ chats }: { chats: readonly Chat[] }) {
       <main className={styles.layout} aria-label="AdPulse Studio">
         <ChatHistory chats={studio.chats} activeId={studio.chatId} open={historyOpen}
           onNew={newChat} onSelect={selectChat} />
-        <Conversation messages={studio.messages} selectedId={studio.selected?.id}
+        <Conversation messages={studio.messages} selectedId={studio.selected?.id} selectedLabel={studio.selected?.label} action={studio.action}
           prompt={studio.draft.prompt} photo={studio.photo}
           error={studio.draft.error} uploading={studio.draft.uploading} saving={studio.draft.saving} pollErrors={studio.pollErrors}
           canSubmit={studio.canSubmit} resizing={resizing} promptRef={prompt}
           onPhoto={studio.choosePhoto} onCancelUpload={studio.cancelUpload} onRemove={studio.removePhoto} onPrompt={studio.setPrompt}
           onSubmit={studio.submit} onSelect={studio.selectVariation} onRetry={studio.retry}
-          onEdit={() => prompt.current?.focus()} onResize={toggleResize} onNew={newChat} />
-        <Preview selected={studio.selected} variations={studio.selectedGroup}
+          onAction={selectAction} onResize={toggleResize} onNew={newChat} />
+        <Preview selected={studio.selected} versions={studio.versions} selectionError={studio.selectionError}
           generationStatus={studio.previewStatus} ratio={studio.ratio} resizing={resizing} downloading={Boolean(downloadChat)}
           downloadError={exportError?.chatId === studio.chatId ? exportError.message : ""}
-          onSelect={studio.selectVariation} onEdit={() => prompt.current?.focus()}
+          onSelect={studio.selectVariation} onEdit={() => selectAction("edit")}
           onResize={toggleResize} onRatio={studio.resize} onDownload={download} ratioPicker={ratioPicker} />
       </main>
     </div>

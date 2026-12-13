@@ -1,7 +1,7 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { CloudinaryError } from "@/lib/cloudinary/assets";
 import { checkGeneration, findGeneratedImage, GenerationRejected, startGeneration, storeGeneratedImage } from "@/lib/cloudinary/generation";
-import { claimGeneration, completeGeneration, failGeneration, readAttempt, readGeneration,
+import { claimGeneration, completeGeneration, failGeneration, studioAttempt, readGeneration,
   recordProviderTask, type GenerationRow } from "@/lib/data/studio/generations";
 import { db } from "@/prisma/db";
 
@@ -17,10 +17,10 @@ function logFailure(operation: string, id: string, error: unknown) {
 }
 
 async function startOwnedGeneration(job: GenerationRow) {
-  const { userId, id, sourceAssetId, chatId, providerInput } = job;
-  const photo = await db.orm.public.Asset.where({ userId, chatId, id: sourceAssetId, kind: "upload" }).first();
+  const { userId, id, sourceAssetId, chatId, providerInput, action } = job;
+  const photo = await db.orm.public.Asset.where({ userId, chatId, id: sourceAssetId, kind: action === "generate" ? "upload" : "result" }).first();
   if (!photo) {
-    await failGeneration(userId, id, "The original product photo is unavailable.");
+    await failGeneration(userId, id, "The source image is unavailable. Choose another image.");
     return;
   }
   try {
@@ -29,7 +29,7 @@ async function startOwnedGeneration(job: GenerationRow) {
   } catch (error) {
     logFailure("Could not start Cloudinary generation", id, error);
     if (error instanceof GenerationRejected) {
-      await failGeneration(userId, id, "Cloudinary couldn’t start this variation. Try again.");
+      await failGeneration(userId, id, "Cloudinary couldn’t start this request. Try again.");
     }
   }
 }
@@ -39,7 +39,7 @@ async function settleGeneration(job: GenerationRow) {
   if (providerTaskId) {
     const task = await checkGeneration(providerTaskId);
     if (task.status === "failed" || task.status === "invalid") {
-      await failGeneration(userId, id, "Cloudinary couldn’t generate this variation. Try again.");
+      await failGeneration(userId, id, "Cloudinary couldn’t finish this image. Try again.");
       return true;
     }
     if (task.status === "completed") {
@@ -59,12 +59,12 @@ async function expireGeneration(job: GenerationRow) {
     return null;
   });
   if (stored) await completeGeneration(job, stored);
-  else await failGeneration(job.userId, job.id, "This variation took too long. Try again.");
+  else await failGeneration(job.userId, job.id, "This request took too long. Try again.");
 }
 
 async function runGeneration(userId: string, id: string) {
   const initialJob = await readGeneration(userId, id);
-  if (!initialJob || !readAttempt(initialJob)) return;
+  if (!initialJob || !studioAttempt(initialJob)) return;
   const deadline = initialJob.createdAt.getTime() + generationDeadline;
   if (initialJob.status === "queued") {
     const claim = await claimGeneration(userId, id);

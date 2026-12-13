@@ -5,6 +5,7 @@ import type { Models } from "@/prisma/contract.d";
 import { db } from "@/prisma/db";
 import { savedImagePath } from "@/lib/studio/uploads";
 import { readAttempt, variationSnapshot } from "./generations";
+import { editSnapshot } from "./edits";
 import type { Chat as StudioChat, Message as StudioMessage, ProductPhoto } from "./types";
 
 type AssetRow = Scalars<Models.public_Asset>;
@@ -71,6 +72,8 @@ export async function readStudioChats(userId: string): Promise<StudioChat[]> {
       const jobs = jobsByMessage[message.id] ?? [];
       const entry = { id: message.id, role: message.role, text: message.text ?? "", time: messageTime.format(message.createdAt),
         photo: photos.get(message.photoAssetId ?? ""), variations: variationSnapshot(jobs, results) };
+      const edit = editSnapshot(jobs, results, chat.selectedAssetId);
+      if (edit) return [{ ...entry, edit }];
       const sourcePhoto = photos.get(message.photoAssetId ?? "") ?? photo;
       if (!sourcePhoto) return [entry];
 

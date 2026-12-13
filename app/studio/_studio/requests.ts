@@ -1,9 +1,12 @@
 import { z } from "zod";
+import { editStatus, savedEdit, type EditSubmission } from "@/lib/actions/ad-edits";
 import { draftImagePath, savedSubmission, uploadTicket, type StudioSubmission } from "@/lib/studio/uploads";
 import { studioVariations } from "@/lib/studio/variations";
 
 const studioError = z.object({ error: z.string() });
 const uploadResult = z.object({ public_id: z.string(), resource_type: z.literal("image"), type: z.literal("authenticated") });
+const studioStatus = z.union([studioVariations, editStatus]);
+const savedSelection = z.object({ assetId: z.uuid() });
 
 async function postStudio(path: string, payload: unknown, signal: AbortSignal, errorMessage: string) {
   const response = await fetch(path, {
@@ -57,18 +60,31 @@ export async function submitStudioBrief(submission: StudioSubmission, signal: Ab
 }
 
 export async function readVariations(messageId: string, signal: AbortSignal) {
-  const failure = "Couldn’t update variation status. Reconnecting…";
+  const failure = "Couldn’t update image status. Reconnecting…";
   const response = await fetch(`/api/studio/briefs/${messageId}`, {
     cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]),
   }).catch(() => { throw new Error(failure); });
-  const result = studioVariations.safeParse(response.ok ? await response.json().catch(() => null) : null);
+  const result = studioStatus.safeParse(response.ok ? await response.json().catch(() => null) : null);
   if (!result.success) throw new Error(failure);
   return result.data;
 }
 
 export async function retryVariation(attemptId: string, signal: AbortSignal) {
-  const failure = "Couldn’t retry this variation. Try again.";
-  const result = studioVariations.safeParse(await postStudio(`/api/studio/generations/${attemptId}/retry`, {}, signal, failure));
+  const failure = "Couldn’t retry this request. Try again.";
+  const result = studioStatus.safeParse(await postStudio(`/api/studio/generations/${attemptId}/retry`, {}, signal, failure));
   if (!result.success) throw new Error(failure);
   return result.data;
+}
+
+export async function submitStudioEdit(submission: EditSubmission, signal: AbortSignal) {
+  const failure = "Couldn’t save the edit. Try again.";
+  const result = savedEdit.safeParse(await postStudio("/api/studio/edits", submission, signal, failure));
+  if (!result.success) throw new Error(failure);
+  return result.data;
+}
+
+export async function saveSelection(chatId: string, assetId: string, signal: AbortSignal) {
+  const failure = "Couldn’t save the selected version. Select it again to retry.";
+  const result = savedSelection.safeParse(await postStudio("/api/studio/selection", { chatId, assetId }, signal, failure));
+  if (!result.success || result.data.assetId !== assetId) throw new Error(failure);
 }
