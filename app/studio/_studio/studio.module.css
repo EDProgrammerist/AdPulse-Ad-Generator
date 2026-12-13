@@ -173,7 +173,7 @@
   overflow-wrap: anywhere;
 }
 .bubble p[data-error="true"], .error { color: var(--color-error); }
-.bubble button { grid-column: 1; justify-self: start; margin-block-start: var(--size-4); }
+.bubble > .chatImage { grid-column: 1 / -1; }
 .messageTime { grid-column: 2; }
 .variations {
   display: grid;
@@ -197,7 +197,8 @@
   border: var(--size-1) solid var(--faint);
   border-radius: var(--radius-panel);
 }
-.attachment > :nth-child(2) { flex: 1; overflow-wrap: anywhere; }
+.attachment > span:nth-child(2) { flex: 1; overflow-wrap: anywhere; }
+.attachment > [role="status"] { flex: 1; }
 .demoNote { font-size: var(--size-14); color: var(--outline); }
 
 .preview.preview {

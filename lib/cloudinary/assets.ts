@@ -1,17 +1,19 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
+import { maxPhotoBytes, photoFormat } from "../studio/uploads";
 
-const imageFormat = z.enum(["jpg", "jpeg", "png", "webp"]);
 const assetMetadata = z.object({
   asset_id: z.string().min(1),
   public_id: z.string().min(1),
   resource_type: z.literal("image"),
   type: z.literal("authenticated"),
-  format: imageFormat,
+  format: photoFormat,
   width: z.int().positive(),
   height: z.int().positive(),
   bytes: z.int().positive(),
 });
+
+export class CloudinaryError extends Error {}
 
 function cloudinaryConfig() {
   const value = process.env.CLOUDINARY_URL;
@@ -27,27 +29,11 @@ function cloudinaryConfig() {
   };
 }
 
-export async function uploadAuthenticatedImage(file: File, publicId: string) {
-  const { cloudName, apiKey, apiSecret } = cloudinaryConfig();
-  const form = new FormData();
-  form.set("file", file);
-  form.set("public_id", publicId);
-  form.set("type", "authenticated");
-  form.set("overwrite", "false");
+function basicAuthorization(apiKey: string, apiSecret: string) {
+  return `Basic ${Buffer.from(`${apiKey}:${apiSecret}`).toString("base64")}`;
+}
 
-  const response = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, {
-    method: "POST",
-    headers: { Authorization: `Basic ${Buffer.from(`${apiKey}:${apiSecret}`).toString("base64")}` },
-    body: form,
-    signal: AbortSignal.timeout(30_000),
-  });
-  if (!response.ok) throw new Error(`Cloudinary refused the seed image upload (${response.status}).`);
-
-  const parsed = assetMetadata.safeParse(await response.json());
-  if (!parsed.success || parsed.data.public_id !== publicId || parsed.data.bytes > 10 * 1024 * 1024) {
-    throw new Error("Cloudinary returned unexpected metadata for the seed image.");
-  }
-  const asset = parsed.data;
+function imageMetadata(asset: z.infer<typeof assetMetadata>) {
   return {
     cloudinaryAssetId: asset.asset_id,
     publicId: asset.public_id,
@@ -58,9 +44,87 @@ export async function uploadAuthenticatedImage(file: File, publicId: string) {
   };
 }
 
+function uploadsFolder(userId: string) {
+  const owner = createHash("sha256").update(userId).digest("hex");
+  return `uploads/${owner}`;
+}
+
+export function uploadPublicId(userId: string, id: string) {
+  return `${uploadsFolder(userId)}/${id}`;
+}
+
+export function signPhotoUpload(userId: string) {
+  const { cloudName, apiKey, apiSecret } = cloudinaryConfig();
+  const id = randomUUID();
+  const parameters = {
+    allowed_formats: photoFormat.options.join(","),
+    asset_folder: uploadsFolder(userId),
+    overwrite: "false",
+    public_id: uploadPublicId(userId, id),
+    timestamp: Math.floor(Date.now() / 1000).toString(),
+    type: "authenticated",
+  };
+  const signed = Object.entries(parameters).sort(([left], [right]) => left.localeCompare(right))
+    .map(([key, value]) => `${key}=${value}`).join("&");
+  const signature = createHash("sha256").update(signed + apiSecret).digest("hex");
+  return {
+    id,
+    endpoint: `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`,
+    fields: { ...parameters, api_key: apiKey, signature },
+  };
+}
+
+export async function readAuthenticatedImage(publicId: string) {
+  const { cloudName, apiKey, apiSecret } = cloudinaryConfig();
+  try {
+    const response = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/resources/image/authenticated/${encodeURIComponent(publicId)}`, {
+      headers: { Authorization: basicAuthorization(apiKey, apiSecret) },
+      cache: "no-store",
+      signal: AbortSignal.timeout(8_000),
+    });
+    if (response.status === 404) return null;
+    if (!response.ok) throw new CloudinaryError(`Cloudinary Admin API returned ${response.status}.`);
+
+    const parsed = assetMetadata.extend({ asset_folder: z.string().optional() }).safeParse(await response.json());
+    if (!parsed.success || parsed.data.public_id !== publicId || parsed.data.bytes > maxPhotoBytes) return null;
+    return { ...imageMetadata(parsed.data), folder: parsed.data.asset_folder };
+  } catch (error) {
+    if (error instanceof CloudinaryError) throw error;
+    throw new CloudinaryError("Could not verify the image with Cloudinary.", { cause: error });
+  }
+}
+
+export async function readPendingPhoto(userId: string, id: string) {
+  const asset = await readAuthenticatedImage(uploadPublicId(userId, id));
+  return asset?.folder === uploadsFolder(userId) ? asset : null;
+}
+
+export async function uploadAuthenticatedImage(file: File, publicId: string) {
+  const { cloudName, apiKey, apiSecret } = cloudinaryConfig();
+  const form = new FormData();
+  form.set("file", file);
+  form.set("public_id", publicId);
+  form.set("type", "authenticated");
+  form.set("overwrite", "false");
+
+  const response = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, {
+    method: "POST",
+    headers: { Authorization: basicAuthorization(apiKey, apiSecret) },
+    body: form,
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (!response.ok) throw new Error(`Cloudinary refused the seed image upload (${response.status}).`);
+
+  const parsed = assetMetadata.safeParse(await response.json());
+  if (!parsed.success || parsed.data.public_id !== publicId || parsed.data.bytes > maxPhotoBytes) {
+    throw new Error("Cloudinary returned unexpected metadata for the seed image.");
+  }
+  return imageMetadata(parsed.data);
+}
+
 export function authenticatedImageUrl(publicId: string, format: string) {
   const { cloudName, apiSecret } = cloudinaryConfig();
-  const path = `${publicId.split("/").map(encodeURIComponent).join("/")}.${imageFormat.parse(format)}`;
+  const path = `${publicId.split("/").map(encodeURIComponent).join("/")}.${photoFormat.parse(format)}`;
   const signature = createHash("sha256").update(path + apiSecret).digest("base64url").slice(0, 8);
   return `https://res.cloudinary.com/${cloudName}/image/authenticated/s--${signature}--/v1/${path}`;
 }

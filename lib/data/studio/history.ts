@@ -3,22 +3,20 @@ import "server-only";
 import type { Scalars } from "@prisma/orm-postgres/family-contract/types";
 import type { Models } from "@/prisma/contract.d";
 import { db } from "@/prisma/db";
+import { savedImagePath } from "@/lib/studio/uploads";
 import type { Chat as StudioChat, Message as StudioMessage, ProductPhoto } from "./types";
 
 type AssetRow = Scalars<Models.public_Asset>;
 type GenerationRow = Scalars<Models.public_Generation>;
 
-const sidebarDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-const messageTime = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
-
-function imagePath(id: string) {
-  return `/studio/assets/${id}`;
-}
+export const sidebarDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+export const messageTime = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
 
 function productPhoto(asset: AssetRow): ProductPhoto {
   return {
-    src: imagePath(asset.id),
-    name: `${asset.publicId.split("/").at(-1)}.${asset.format}`,
+    id: asset.id,
+    src: savedImagePath(asset.id),
+    name: "Product photo",
     alt: "Uploaded product photo",
   };
 }
@@ -39,7 +37,7 @@ function generationMessages(jobs: GenerationRow[], results: ReadonlyMap<string |
       return asset ? [asset] : [];
     }).map((asset, index) => {
       const label = `Ad concept ${index + 1}`;
-      return { id: asset.id, src: imagePath(asset.id), label, alt: label };
+      return { id: asset.id, src: savedImagePath(asset.id), label, alt: label };
     });
     return variations.length ? [{ ...message, generation: { ...base, status: "succeeded", variations } }] : [];
   });
@@ -69,7 +67,8 @@ export async function readStudioChats(userId: string): Promise<StudioChat[]> {
     const attachedReplies = new Set<string>();
     const transcript = rows.flatMap((message, index): StudioMessage[] => {
       if (attachedReplies.has(message.id)) return [];
-      const entry = { id: message.id, role: message.role, text: message.text ?? "", time: messageTime.format(message.createdAt) };
+      const entry = { id: message.id, role: message.role, text: message.text ?? "", time: messageTime.format(message.createdAt),
+        photo: photos.get(message.photoAssetId ?? "") };
       const sourcePhoto = photos.get(message.photoAssetId ?? "") ?? photo;
       if (!sourcePhoto) return [entry];
 

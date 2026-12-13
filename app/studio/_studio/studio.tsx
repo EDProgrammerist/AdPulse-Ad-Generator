@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { exportImage } from "@/lib/data/studio/export-image";
-import { generateSample } from "@/lib/data/studio/sample";
 import type { Chat } from "@/lib/data/studio/types";
 import { Conversation } from "./conversation";
 import { ChatHistory, StudioHeader } from "./navigation";
@@ -11,7 +10,7 @@ import { useStudio } from "./use-studio";
 import styles from "./studio.module.css";
 
 export function Studio({ chats }: { chats: readonly Chat[] }) {
-  const studio = useStudio({ initialChats: chats, initialChatId: chats[0]?.id ?? "draft", generate: generateSample });
+  const studio = useStudio(chats);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [resizeChat, setResizeChat] = useState<string>();
   const [downloadChat, setDownloadChat] = useState<string>();
@@ -82,12 +81,12 @@ export function Studio({ chats }: { chats: readonly Chat[] }) {
       <main className={styles.layout} aria-label="AdPulse Studio">
         <ChatHistory chats={studio.chats} activeId={studio.chatId} open={historyOpen}
           onNew={newChat} onSelect={selectChat} />
-        <Conversation messages={studio.messages} latest={studio.latest} selectedId={studio.selected?.id}
-          demo prompt={studio.draft.prompt} photo={studio.photo}
-          error={studio.draft.error} checkingPhoto={studio.draft.checkingPhoto} pending={studio.pending}
+        <Conversation messages={studio.messages} selectedId={studio.selected?.id}
+          prompt={studio.draft.prompt} photo={studio.photo}
+          error={studio.draft.error} uploading={studio.draft.uploading} saving={studio.draft.saving} saved={studio.draft.saved}
           canSubmit={studio.canSubmit} resizing={resizing} promptRef={prompt}
-          onPhoto={studio.choosePhoto} onRemove={studio.removePhoto} onPrompt={studio.setPrompt}
-          onSubmit={studio.submit} onSelect={studio.selectVariation} onRetry={studio.retry}
+          onPhoto={studio.choosePhoto} onCancelUpload={studio.cancelUpload} onRemove={studio.removePhoto} onPrompt={studio.setPrompt}
+          onSubmit={studio.submit} onSelect={studio.selectVariation}
           onEdit={() => prompt.current?.focus()} onResize={toggleResize} onNew={newChat} />
         <Preview selected={studio.selected} variations={studio.selectedResult?.variations}
           generation={studio.latest} ratio={studio.ratio} resizing={resizing} downloading={Boolean(downloadChat)}

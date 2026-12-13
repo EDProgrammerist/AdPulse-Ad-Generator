@@ -7,3 +7,4 @@ One line per plan. The agent adds a line when it writes a plan and updates the s
 | 01 | [AdPulse design system](01-design-system.md) | done |
 | 02 | [AdPulse Studio](02-studio.md) | done |
 | 03 | [Clerk authentication](03-clerk-auth.md) | done |
+| 04 | [Private product photo uploads](04-private-product-photo-uploads.md) | done |

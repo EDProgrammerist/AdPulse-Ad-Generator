@@ -1,35 +1,39 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { Brief, Generation, ProductPhoto, Ratio, StudioData } from "@/lib/data/studio/types";
+import type { Chat, ProductPhoto, Ratio } from "@/lib/data/studio/types";
+import { maxPromptLength, photoFile, savedImagePath, type StudioSubmission } from "@/lib/studio/uploads";
+import { submitStudioBrief, uploadProductPhoto } from "./requests";
 
-type Draft = { prompt: string; photo?: ProductPhoto | null; error?: string; checkingPhoto?: boolean };
+type Draft = {
+  prompt: string;
+  photo?: ProductPhoto | null;
+  submission?: StudioSubmission;
+  error?: string;
+  uploading?: boolean;
+  saving?: boolean;
+  saved?: boolean;
+};
 type Selection = { variationId?: string; ratio: Ratio };
 const emptyDraft: Draft = { prompt: "" };
 const initialSelection: Selection = { ratio: "Portrait" };
-const photoTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
-const maxPhotoBytes = 10 * 1024 * 1024;
-export const maxPromptLength = 500;
 
-export function useStudio(data: StudioData) {
-  const [chats, setChats] = useState(data.initialChats);
-  const [chatId, setChatId] = useState(data.initialChatId);
+export function useStudio(initialChats: readonly Chat[]) {
+  const [chats, setChats] = useState(initialChats);
+  const [chatId, setChatId] = useState(initialChats[0]?.id ?? "draft");
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [selections, setSelections] = useState<Record<string, Selection>>({});
-  const attempts = useRef(new Map<string, AbortController>());
-  const uploadUrls = useRef(new Set<string>());
-  const photoChecks = useRef(new Map<string, string>());
+  const uploads = useRef(new Map<string, AbortController>());
+  const saves = useRef(new Map<string, AbortController>());
 
   useEffect(() => {
-    const activeAttempts = attempts.current;
-    const activeUrls = uploadUrls.current;
-    const activeChecks = photoChecks.current;
+    const activeUploads = uploads.current;
+    const activeSaves = saves.current;
     return () => {
-      activeAttempts.forEach(attempt => attempt.abort());
-      activeAttempts.clear();
-      activeChecks.clear();
-      activeUrls.forEach(url => URL.revokeObjectURL(url));
-      activeUrls.clear();
+      activeUploads.forEach(upload => upload.abort());
+      activeSaves.forEach(save => save.abort());
+      activeUploads.clear();
+      activeSaves.clear();
     };
   }, []);
 
@@ -46,124 +50,99 @@ export function useStudio(data: StudioData) {
     ?? (latest?.status === "succeeded" ? latest : undefined);
   const selected = selectedResult?.variations.find(variation => variation.id === selection.variationId)
     ?? selectedResult?.variations[0];
-  const pending = latest?.status === "queued" || latest?.status === "running";
+  const canSubmit = Boolean(photo && draft.prompt.trim() && draft.prompt.trim().length <= maxPromptLength
+    && !draft.saving && !draft.uploading);
 
   function updateDraft(update: Partial<Draft>) {
-    setDrafts(previous => ({ ...previous, [chatId]: { ...draft, ...previous[chatId], ...update } }));
+    setDrafts(previous => ({ ...previous, [chatId]: { ...emptyDraft, ...previous[chatId], ...update } }));
   }
 
-  function discardUrl(url: string) {
-    URL.revokeObjectURL(url);
-    uploadUrls.current.delete(url);
-  }
-
-  function discardDraftPhoto() {
-    const pendingUrl = photoChecks.current.get(chatId);
-    if (pendingUrl) discardUrl(pendingUrl);
-    photoChecks.current.delete(chatId);
-    if (typeof draft.photo?.src === "string" && uploadUrls.current.has(draft.photo.src)) {
-      discardUrl(draft.photo.src);
-    }
+  function cancelUpload() {
+    uploads.current.get(chatId)?.abort();
+    uploads.current.delete(chatId);
+    updateDraft({ uploading: false });
   }
 
   async function choosePhoto(file: File) {
-    if (!photoTypes.has(file.type) || file.size > maxPhotoBytes || file.size === 0) {
-      updateDraft({ error: "Choose a JPG, PNG or WebP image up to 10 MB." });
+    if (saves.current.has(chatId)) return;
+    if (!photoFile.safeParse({ type: file.type, size: file.size }).success) {
+      updateDraft({ error: "Choose a JPG, PNG or WebP photo up to 10 MB.", saved: false });
       return;
     }
 
-    const previousCheck = photoChecks.current.get(chatId);
-    if (previousCheck) discardUrl(previousCheck);
-    const url = URL.createObjectURL(file);
-    uploadUrls.current.add(url);
-    photoChecks.current.set(chatId, url);
-    updateDraft({ checkingPhoto: true, error: undefined });
-    const image = new Image();
-    image.src = url;
-    try {
-      await image.decode();
-    } catch {
-      discardUrl(url);
-      if (photoChecks.current.get(chatId) === url) {
-        photoChecks.current.delete(chatId);
-        updateDraft({ checkingPhoto: false, error: "This image couldn’t be opened. Choose another photo." });
-      }
-      return;
-    }
-
-    if (photoChecks.current.get(chatId) !== url) return;
-    photoChecks.current.delete(chatId);
-    if (typeof draft.photo?.src === "string" && uploadUrls.current.has(draft.photo.src)) {
-      discardUrl(draft.photo.src);
-    }
-    updateDraft({ photo: { src: url, name: file.name, alt: "Uploaded product photo" }, checkingPhoto: false, error: undefined });
-  }
-
-  function start(brief: Brief, retry: boolean) {
-    if (attempts.current.has(chatId)) return;
+    cancelUpload();
     const controller = new AbortController();
-    attempts.current.set(chatId, controller);
-    const job: Generation = { id: crypto.randomUUID(), status: "queued", brief };
-    const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
-    const result = { id: job.id, role: "assistant" as const, time, text: "", generation: job };
-    const prompt = { id: `${job.id}-prompt`, role: "user" as const, time, text: brief.prompt };
-
-    setChats(previous => {
-      const existing = previous.find(item => item.id === chatId);
-      const title = existing?.title ?? brief.prompt.slice(0, 32);
-      const updated = {
-        id: chatId, title, time, photo: brief.photo,
-        messages: [...(existing?.messages ?? []), ...(retry ? [] : [prompt]), result],
-      };
-      return [updated, ...previous.filter(item => item.id !== chatId)];
-    });
-    setSelections(previous => ({ ...previous, [chatId]: initialSelection }));
-
-    function publish(state: Generation) {
-      if (controller.signal.aborted || state.id !== job.id) return;
-      setChats(previous => previous.map(item => item.id === chatId
-        ? { ...item, messages: item.messages.map(message => message.id === job.id
-          ? { ...message, generation: state } : message) }
-        : item));
+    uploads.current.set(chatId, controller);
+    updateDraft({ uploading: true, error: undefined, saved: false });
+    try {
+      const uploaded = await uploadProductPhoto(file, controller.signal);
+      if (!controller.signal.aborted) updateDraft({ photo: uploaded, submission: undefined });
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        updateDraft({ error: error instanceof Error ? error.message : "Couldn’t upload the photo. Try again." });
+      }
+    } finally {
+      if (uploads.current.get(chatId) === controller) {
+        uploads.current.delete(chatId);
+        updateDraft({ uploading: false });
+      }
     }
+  }
 
-    void data.generate(job, publish, controller.signal)
-      .catch(() => publish({ ...job, status: "failed" }))
-      .finally(() => {
-        if (attempts.current.get(chatId) === controller) attempts.current.delete(chatId);
+  async function submit() {
+    if (!canSubmit || !photo || saves.current.has(chatId) || uploads.current.has(chatId)) return;
+    const pending: StudioSubmission = draft.submission ?? {
+      requestId: crypto.randomUUID(),
+      chatId: chat?.id,
+      prompt: draft.prompt.trim(),
+      photo: { kind: draft.photo ? "upload" : "saved", id: photo.id },
+    };
+    const controller = new AbortController();
+    saves.current.set(chatId, controller);
+    updateDraft({ saving: true, submission: pending, error: undefined, saved: false });
+    try {
+      const saved = await submitStudioBrief(pending, controller.signal);
+      if (controller.signal.aborted) return;
+      const savedPhoto = { ...photo, id: saved.photoId, src: savedImagePath(saved.photoId) };
+      setChats(previous => {
+        const existing = previous.find(item => item.id === saved.chatId);
+        const messages = existing?.messages ?? [];
+        const message = { id: saved.messageId, role: "user" as const, time: saved.messageTime,
+          text: pending.prompt, photo: savedPhoto };
+        const updated = { ...existing, id: saved.chatId, title: saved.title, time: saved.chatTime, photo: savedPhoto,
+          messages: messages.some(item => item.id === message.id) ? messages : [...messages, message] };
+        return [updated, ...previous.filter(item => item.id !== saved.chatId)];
       });
-  }
-
-  function submit() {
-    const prompt = draft.prompt.trim();
-    if (pending || photoChecks.current.has(chatId) || !photo || !prompt || prompt.length > maxPromptLength) return;
-    start({ prompt, photo, variationId: selected?.id }, false);
-    updateDraft({ prompt: "", photo: undefined, error: undefined });
-  }
-
-  function retry(generation: Generation) {
-    if (pending || generation.status !== "failed" || latest?.id !== generation.id) return;
-    start(generation.brief, true);
+      setDrafts(previous => ({ ...previous, [chatId]: emptyDraft, [saved.chatId]: { ...emptyDraft, saved: true } }));
+      setChatId(current => current === chatId ? saved.chatId : current);
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        updateDraft({ saving: false, error: error instanceof Error ? error.message : "Couldn’t save your chat. Try again." });
+      }
+    } finally {
+      if (saves.current.get(chatId) === controller) saves.current.delete(chatId);
+    }
   }
 
   function newChat() {
-    if (!chat) {
-      discardDraftPhoto();
+    if (!chat && !saves.current.has(chatId)) {
+      cancelUpload();
       setDrafts(previous => ({ ...previous, [chatId]: emptyDraft }));
     }
     setChatId(crypto.randomUUID());
   }
 
   return {
-    chats, chatId, chat, messages, draft, photo, latest, selected, selectedResult, pending,
+    chats, chatId, messages, draft, photo, latest, selected, selectedResult, canSubmit,
     ratio: selection.ratio,
-    canSubmit: Boolean(photo && draft.prompt.trim() && draft.prompt.length <= maxPromptLength && !pending && !draft.checkingPhoto),
     choosePhoto,
+    cancelUpload,
     removePhoto() {
-      discardDraftPhoto();
-      updateDraft({ photo: messages.length ? undefined : null, checkingPhoto: false, error: undefined });
+      if (saves.current.has(chatId)) return;
+      cancelUpload();
+      updateDraft({ photo: null, submission: undefined, error: undefined, saved: false });
     },
-    setPrompt: (prompt: string) => updateDraft({ prompt }),
+    setPrompt: (prompt: string) => updateDraft({ prompt, submission: undefined, saved: false, error: undefined }),
     openChat: setChatId,
     newChat,
     selectVariation(variationId: string) {
@@ -173,6 +152,5 @@ export function useStudio(data: StudioData) {
       setSelections(previous => ({ ...previous, [chatId]: { ...selection, ratio } }));
     },
     submit,
-    retry,
   };
 }

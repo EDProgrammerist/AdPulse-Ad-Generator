@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
+    "check:uploads": "node scripts/check-uploads.mts",
     "postinstall": "prisma skills sync || exit 0"
   },
   "dependencies": {

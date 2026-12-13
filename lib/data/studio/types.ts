@@ -5,7 +5,7 @@ export type StudioImage = {
   alt: string;
 };
 
-export type ProductPhoto = StudioImage & { name: string };
+export type ProductPhoto = StudioImage & { name: string; id: string };
 
 export type Variation = StudioImage & { id: string; label: string; thumbnail?: StudioImage["src"] };
 
@@ -21,6 +21,7 @@ export type Message = {
   role: "user" | "assistant";
   text: string;
   time: string;
+  photo?: ProductPhoto;
   generation?: Generation;
 };
 
@@ -31,12 +32,6 @@ export type Chat = {
   photo?: ProductPhoto;
   messages: readonly Message[];
   selectedAssetId?: string;
-};
-
-export type StudioData = {
-  initialChats: readonly Chat[];
-  initialChatId: string;
-  generate: (job: Generation, publish: (state: Generation) => void, signal: AbortSignal) => Promise<void>;
 };
 
 export const ratios = ["1:1", "4:5", "16:9"] as const;

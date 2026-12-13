@@ -55,7 +55,7 @@ export function Preview({ selected, variations, generation, ratio, resizing, dow
           {selected
             ? <Media src={selected.src} alt={selected.alt} kind="frame" />
             : <MediaPlaceholder state={status ? placeholderState[status] : "empty"}>
-                {status ? statusCopy[status] : "Your ad will appear here"}
+                {status ? statusCopy[status] : "Ad preview"}
               </MediaPlaceholder>}
         </div>
         <div className={styles.previewBarcode}><Barcode vertical /></div>
