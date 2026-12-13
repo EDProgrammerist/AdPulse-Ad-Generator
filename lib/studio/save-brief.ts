@@ -4,7 +4,7 @@ import { readAuthenticatedImage, readPendingPhoto, uploadPublicId } from "@/lib/
 import { readOwnedChat, readOwnedPhoto, readSavedBrief, saveStudioBrief } from "@/lib/data/studio/write";
 import type { StudioSubmission } from "./uploads";
 
-export async function saveVerifiedBrief(userId: string, submission: StudioSubmission) {
+export async function saveVerifiedBrief(userId: string, submission: StudioSubmission, limit: number) {
   const { chatId, photo } = submission;
   const publicId = photo.kind === "upload" ? uploadPublicId(userId, photo.id) : undefined;
   const replay = await readSavedBrief(userId, submission, publicId);
@@ -13,7 +13,7 @@ export async function saveVerifiedBrief(userId: string, submission: StudioSubmis
 
   if (photo.kind === "upload") {
     const verified = await readPendingPhoto(userId, photo.id);
-    return verified ? saveStudioBrief(userId, submission, verified) : { status: "missing" } as const;
+    return verified ? saveStudioBrief(userId, submission, verified, limit) : { status: "missing" } as const;
   }
 
   const existing = chatId ? await readOwnedPhoto(userId, chatId, photo.id) : null;
@@ -21,5 +21,5 @@ export async function saveVerifiedBrief(userId: string, submission: StudioSubmis
   if (!existing || !verified || existing.cloudinaryAssetId !== verified.cloudinaryAssetId) {
     return { status: "missing" } as const;
   }
-  return saveStudioBrief(userId, submission, verified);
+  return saveStudioBrief(userId, submission, verified, limit);
 }

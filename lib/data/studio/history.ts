@@ -4,6 +4,7 @@ import type { Scalars } from "@prisma/orm-postgres/family-contract/types";
 import type { Models } from "@/prisma/contract.d";
 import { db } from "@/prisma/db";
 import { savedImagePath } from "@/lib/studio/uploads";
+import { readAttempt, variationSnapshot } from "./generations";
 import type { Chat as StudioChat, Message as StudioMessage, ProductPhoto } from "./types";
 
 type AssetRow = Scalars<Models.public_Asset>;
@@ -67,12 +68,13 @@ export async function readStudioChats(userId: string): Promise<StudioChat[]> {
     const attachedReplies = new Set<string>();
     const transcript = rows.flatMap((message, index): StudioMessage[] => {
       if (attachedReplies.has(message.id)) return [];
+      const jobs = jobsByMessage[message.id] ?? [];
       const entry = { id: message.id, role: message.role, text: message.text ?? "", time: messageTime.format(message.createdAt),
-        photo: photos.get(message.photoAssetId ?? "") };
+        photo: photos.get(message.photoAssetId ?? ""), variations: variationSnapshot(jobs, results) };
       const sourcePhoto = photos.get(message.photoAssetId ?? "") ?? photo;
       if (!sourcePhoto) return [entry];
 
-      const cards = generationMessages(jobsByMessage[message.id] ?? [], results, sourcePhoto);
+      const cards = generationMessages(jobs.filter(job => !readAttempt(job)), results, sourcePhoto);
       const reply = rows[index + 1];
       const result = cards.find(card => card.generation?.status === "succeeded");
       if (result && reply?.role === "assistant") {
@@ -87,5 +89,5 @@ export async function readStudioChats(userId: string): Promise<StudioChat[]> {
 }
 
 export function readStudioAsset(userId: string, id: string) {
-  return db.orm.public.Asset.where({ userId, id }).select("id", "publicId", "format").first();
+  return db.orm.public.Asset.where({ userId, id }).select("id", "publicId", "format", "bytes").first();
 }

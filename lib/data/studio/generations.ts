@@ -1,0 +1,145 @@
+import { randomUUID } from "node:crypto";
+import type { Scalars } from "@prisma/orm-postgres/family-contract/types";
+import type { Models } from "@/prisma/contract.d";
+import { db } from "@/prisma/db";
+import type { StudioVariation, StudioVariations, VariationSlot } from "@/lib/studio/variations";
+
+export type GenerationRow = Scalars<Models.public_Generation>;
+type AssetRow = Scalars<Models.public_Asset>;
+type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+type GenerationSource = Pick<GenerationRow, "userId" | "chatId" | "sourceAssetId" | "providerInput"> & { messageId: string };
+
+export class GenerationLimitError extends Error {}
+
+export function isUniqueViolation(error: unknown) {
+  return error instanceof Error && "sqlState" in error && error.sqlState === "23505";
+}
+
+function attemptKey(messageId: string, slot: VariationSlot, attempt: number) {
+  return `generate:${messageId}:${slot}:${attempt}`;
+}
+
+export function readAttempt(job: GenerationRow) {
+  const match = /^generate:([^:]+):([12]):([1-9]\d*)$/.exec(job.idempotencyKey);
+  if (!match || job.action !== "generate" || job.messageId !== match[1]) return null;
+  const slot = match[2] === "1" ? 1 : 2;
+  return { slot, attempt: Number(match[3]), messageId: match[1] } as const;
+}
+
+export function variationSnapshot(jobs: GenerationRow[], assets: ReadonlyMap<string | null, Pick<AssetRow, "id">>): StudioVariations | undefined {
+  const latest = new Map<VariationSlot, StudioVariation>();
+  for (const job of jobs) {
+    const identity = readAttempt(job);
+    if (!identity || (latest.get(identity.slot)?.attempt ?? 0) >= identity.attempt) continue;
+    const base = { slot: identity.slot, attemptId: job.id, attempt: identity.attempt };
+    const asset = assets.get(job.id);
+    if (job.status === "succeeded" && asset) latest.set(identity.slot, { ...base, status: job.status, assetId: asset.id });
+    if (job.status === "failed") latest.set(identity.slot, { ...base, status: job.status, error: job.error ?? "Couldn’t generate this ad." });
+    if (job.status === "queued" || job.status === "running") latest.set(identity.slot, { ...base, status: job.status });
+  }
+  const first = latest.get(1);
+  const second = latest.get(2);
+  return first && second ? [first, second] : undefined;
+}
+
+export async function queueVariations(tx: Transaction, source: GenerationSource, now: Date, limit: number,
+  slots: readonly VariationSlot[], attempt: number) {
+  const month = `${now.toISOString().slice(0, 7)}-01`;
+  const cost = slots.length;
+  const reservation = await tx.execute(db.raw.sql`
+    INSERT INTO "MonthlyUsage" ("userId", "month", "used")
+    SELECT ${source.userId}, ${month}::date, ${cost}::int WHERE ${cost}::int <= ${limit}::int
+    ON CONFLICT ("userId", "month") DO UPDATE SET "used" = "MonthlyUsage"."used" + EXCLUDED."used"
+    WHERE "MonthlyUsage"."used" + EXCLUDED."used" <= ${limit}::int
+  `.affectedCount().build());
+  if (reservation.affectedRows !== 1) throw new GenerationLimitError();
+
+  for (const slot of slots) {
+    const id = randomUUID();
+    await tx.orm.public.Generation.create({ ...source, id, action: "generate", status: "queued", error: null,
+      idempotencyKey: attemptKey(source.messageId, slot, attempt), providerTaskId: null,
+      createdAt: now, startedAt: null, finishedAt: null });
+    await tx.execute(db.raw.sql`
+      INSERT INTO "CreditEntry" ("id", "userId", "month", "generationId", "kind", "amount", "createdAt")
+      VALUES (${randomUUID()}::uuid, ${source.userId}, ${month}::date, ${id}::uuid, 'charge', 1, ${now.toISOString()}::timestamptz)
+    `.affectedCount().build());
+  }
+}
+
+export async function retryVariation(userId: string, id: string, limit: number) {
+  const { Generation } = db.orm.public;
+  const job = await Generation.where({ userId, id }).first();
+  const identity = job && readAttempt(job);
+  if (!job || !identity) return { status: "missing" } as const;
+  if (job.status !== "failed") return { status: "conflict" } as const;
+
+  const { messageId, slot, attempt } = identity;
+  const idempotencyKey = attemptKey(messageId, slot, attempt + 1);
+  try {
+    await db.transaction(async tx => {
+      if (await tx.orm.public.Generation.where({ userId, idempotencyKey }).first()) return;
+      await queueVariations(tx, { userId, messageId, chatId: job.chatId, sourceAssetId: job.sourceAssetId,
+        providerInput: job.providerInput }, new Date(), limit, [slot], attempt + 1);
+    });
+  } catch (error) {
+    if (!(isUniqueViolation(error) || error instanceof GenerationLimitError)
+      || !(await Generation.where({ userId, idempotencyKey }).first())) throw error;
+  }
+  return { status: "saved", messageId } as const;
+}
+
+export async function readOwnedVariations(userId: string, messageId: string) {
+  const { Generation, Asset } = db.orm.public;
+  const jobs = (await Generation.where({ userId, messageId }).all()).filter(readAttempt);
+  if (!jobs.length) return null;
+  const ids = jobs.filter(job => job.status === "succeeded").map(job => job.id);
+  const assets = ids.length ? await Asset.where({ userId, chatId: jobs[0].chatId, kind: "result" })
+    .where(asset => asset.generationId.in(ids)).select("generationId", "id").all() : [];
+  const variations = variationSnapshot(jobs, new Map(assets.map(asset => [asset.generationId, asset])));
+  return variations ? { variations, jobs } : null;
+}
+
+export function readGeneration(userId: string, id: string) {
+  return db.orm.public.Generation.where({ userId, id }).first();
+}
+
+export async function claimGeneration(userId: string, id: string) {
+  return db.orm.public.Generation.where({ userId, id, status: "queued" })
+    .updateAndCount({ status: "running", startedAt: new Date() });
+}
+
+export function recordProviderTask(userId: string, id: string, providerTaskId: string) {
+  return db.orm.public.Generation.where({ userId, id, status: "running", providerTaskId: null }).updateAndCount({ providerTaskId });
+}
+
+export function completeGeneration(job: GenerationRow, image: Pick<AssetRow, "cloudinaryAssetId" | "publicId" | "width" | "height" | "format" | "bytes">) {
+  return db.transaction(async tx => {
+    const { Asset, Generation } = tx.orm.public;
+    const now = new Date();
+    const changed = await Generation.where({ userId: job.userId, id: job.id, status: "running" })
+      .updateAndCount({ status: "succeeded", finishedAt: now });
+    if (!changed) return;
+    await Asset.create({ ...image, id: randomUUID(), userId: job.userId, chatId: job.chatId, generationId: job.id,
+      kind: "result", parentId: job.sourceAssetId, headline: null, createdAt: now });
+  });
+}
+
+export function failGeneration(userId: string, id: string, error: string) {
+  return db.transaction(async tx => {
+    const now = new Date();
+    const changed = await tx.orm.public.Generation.where({ userId, id, status: "running" })
+      .updateAndCount({ status: "failed", finishedAt: now, error });
+    if (!changed) return;
+    const refunded = await tx.execute(db.raw.sql`
+      WITH refund AS (
+        INSERT INTO "CreditEntry" ("id", "userId", "month", "generationId", "kind", "amount", "createdAt")
+        SELECT ${randomUUID()}::uuid, "userId", "month", "generationId", 'refund', "amount", ${now.toISOString()}::timestamptz
+        FROM "CreditEntry" WHERE "userId" = ${userId} AND "generationId" = ${id}::uuid AND "kind" = 'charge'
+        RETURNING "userId", "month", "amount"
+      )
+      UPDATE "MonthlyUsage" AS usage SET "used" = usage."used" - refund."amount"
+      FROM refund WHERE usage."userId" = refund."userId" AND usage."month" = refund."month"
+    `.affectedCount().build());
+    if (refunded.affectedRows !== 1) throw new Error("Generation charge was not available to refund.");
+  });
+}

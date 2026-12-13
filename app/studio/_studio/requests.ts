@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { draftImagePath, savedSubmission, uploadTicket, type StudioSubmission } from "@/lib/studio/uploads";
+import { studioVariations } from "@/lib/studio/variations";
 
 const studioError = z.object({ error: z.string() });
 const uploadResult = z.object({ public_id: z.string(), resource_type: z.literal("image"), type: z.literal("authenticated") });
@@ -53,4 +54,21 @@ export async function submitStudioBrief(submission: StudioSubmission, signal: Ab
   const saved = savedSubmission.safeParse(await postStudio("/api/studio/briefs", submission, signal, failure));
   if (!saved.success) throw new Error(failure);
   return saved.data;
+}
+
+export async function readVariations(messageId: string, signal: AbortSignal) {
+  const failure = "Couldn’t update variation status. Reconnecting…";
+  const response = await fetch(`/api/studio/briefs/${messageId}`, {
+    cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]),
+  }).catch(() => { throw new Error(failure); });
+  const result = studioVariations.safeParse(response.ok ? await response.json().catch(() => null) : null);
+  if (!result.success) throw new Error(failure);
+  return result.data;
+}
+
+export async function retryVariation(attemptId: string, signal: AbortSignal) {
+  const failure = "Couldn’t retry this variation. Try again.";
+  const result = studioVariations.safeParse(await postStudio(`/api/studio/generations/${attemptId}/retry`, {}, signal, failure));
+  if (!result.success) throw new Error(failure);
+  return result.data;
 }

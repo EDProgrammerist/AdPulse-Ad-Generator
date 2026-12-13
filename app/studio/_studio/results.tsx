@@ -1,8 +1,10 @@
 import { Crop, Download, Pencil } from "lucide-react";
-import type { CSSProperties, Ref } from "react";
+import { type CSSProperties, type Ref, useState } from "react";
 import { Button, ChoiceGroup } from "@/components/ui/controls";
 import { Barcode, Media, MediaPlaceholder, Panel, SelectableMedia } from "@/components/ui/presentation";
 import { ratioDimensions } from "@/lib/data/studio/export-image";
+import { savedImagePath } from "@/lib/studio/uploads";
+import { type StudioVariation, variationLabel } from "@/lib/studio/variations";
 import { ratios, type Generation, type Ratio, type Variation } from "@/lib/data/studio/types";
 import styles from "./studio.module.css";
 
@@ -29,12 +31,57 @@ export function VariationStrip({ variations, selectedId, label, onSelect }: {
 }
 
 const placeholderState = { queued: "waiting", running: "loading", failed: "failed" } as const;
+const variationStatus = { queued: "Waiting", running: "Generating", succeeded: "Done", failed: "Failed" } as const;
 
-export function Preview({ selected, variations, generation, ratio, resizing, downloading,
+export function VariationTile({ variation, selectedId, onSelect, onRetry }: {
+  variation: StudioVariation;
+  selectedId?: string;
+  onSelect: (id: string) => void;
+  onRetry: (attemptId: string) => Promise<void>;
+}) {
+  const [retrying, setRetrying] = useState(false);
+  const [error, setError] = useState("");
+  const { status, slot, attemptId } = variation;
+  const label = variationLabel(slot);
+
+  async function retry() {
+    setRetrying(true);
+    setError("");
+    try {
+      await onRetry(attemptId);
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Couldn’t retry this variation.");
+    } finally {
+      setRetrying(false);
+    }
+  }
+
+  return (
+    <div className={styles.variationTile}>
+      <p className={styles.variationLabel}>{label}<span role="status" className={status === "succeeded" ? undefined : "sr-only"}
+        aria-label={`${label}: ${variationStatus[status]}`}>
+        {variationStatus[status]}</span></p>
+      {variation.status === "succeeded"
+        ? <SelectableMedia src={savedImagePath(variation.assetId)} label={`Preview ${label.toLowerCase()}`}
+            selected={selectedId === variation.assetId} onSelect={() => onSelect(variation.assetId)} />
+        : <div className={styles.variationPlaceholder} aria-hidden><MediaPlaceholder state={placeholderState[variation.status]}>
+            {variationStatus[variation.status]}
+          </MediaPlaceholder></div>}
+      {variation.status === "failed" && <>
+        <p className={styles.error}>{variation.error}</p>
+        <Button type="button" variant="secondary" shape="field" aria-label={`Retry ${label.toLowerCase()}`}
+          disabled={retrying} busy={retrying} onClick={retry}>Retry</Button>
+        {error && <p className={styles.error} role="alert">{error}</p>}
+      </>}
+    </div>
+  );
+}
+
+export function Preview({ selected, variations, generationStatus, ratio, resizing, downloading,
   downloadError, onSelect, onEdit, onResize, onRatio, onDownload, ratioPicker }: {
   selected?: Variation;
   variations?: readonly Variation[];
-  generation?: Generation;
+  generationStatus?: Generation["status"];
   ratio: Ratio;
   resizing: boolean;
   downloading: boolean;
@@ -47,7 +94,7 @@ export function Preview({ selected, variations, generation, ratio, resizing, dow
   ratioPicker: Ref<HTMLDivElement>;
 }) {
   const [width, height] = ratioDimensions[selected ? ratio : "Portrait"];
-  const status = generation?.status !== "succeeded" ? generation?.status : undefined;
+  const status = generationStatus !== "succeeded" ? generationStatus : undefined;
   return (
     <Panel title="Ad preview" variant="frame" className={styles.preview}>
       <div className={styles.previewArtwork}>

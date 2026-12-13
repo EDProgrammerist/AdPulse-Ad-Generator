@@ -1,5 +1,5 @@
 import { UserButton } from "@clerk/nextjs";
-import { Bell, Box, Ellipsis, History, Plus, Tag, Zap } from "lucide-react";
+import { Bell, Box, Ellipsis, History, Plus, Tag } from "lucide-react";
 import Link from "next/link";
 import type { Ref } from "react";
 import { Badge, Button, IconButton, NavItem } from "@/components/ui/controls";
@@ -21,7 +21,6 @@ export function StudioHeader({ historyOpen, toggleHistory, historyButton }: {
         <Link href={pricingPath}><Tag aria-hidden /> PRICING</Link>
       </nav>
       <div className={styles.headerTools}>
-        <Badge tone="mint"><Zap aria-hidden /><span aria-label="240 sample credits">240 CREDITS</span></Badge>
         <IconButton className={styles.accountBell} label="Notifications unavailable in the demo" disabled><Bell aria-hidden /></IconButton>
       </div>
       <Button className={styles.chatsToggle} ref={historyButton} variant="ghost"

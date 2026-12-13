@@ -83,13 +83,13 @@ export function Studio({ chats }: { chats: readonly Chat[] }) {
           onNew={newChat} onSelect={selectChat} />
         <Conversation messages={studio.messages} selectedId={studio.selected?.id}
           prompt={studio.draft.prompt} photo={studio.photo}
-          error={studio.draft.error} uploading={studio.draft.uploading} saving={studio.draft.saving} saved={studio.draft.saved}
+          error={studio.draft.error} uploading={studio.draft.uploading} saving={studio.draft.saving} pollErrors={studio.pollErrors}
           canSubmit={studio.canSubmit} resizing={resizing} promptRef={prompt}
           onPhoto={studio.choosePhoto} onCancelUpload={studio.cancelUpload} onRemove={studio.removePhoto} onPrompt={studio.setPrompt}
-          onSubmit={studio.submit} onSelect={studio.selectVariation}
+          onSubmit={studio.submit} onSelect={studio.selectVariation} onRetry={studio.retry}
           onEdit={() => prompt.current?.focus()} onResize={toggleResize} onNew={newChat} />
-        <Preview selected={studio.selected} variations={studio.selectedResult?.variations}
-          generation={studio.latest} ratio={studio.ratio} resizing={resizing} downloading={Boolean(downloadChat)}
+        <Preview selected={studio.selected} variations={studio.selectedGroup}
+          generationStatus={studio.previewStatus} ratio={studio.ratio} resizing={resizing} downloading={Boolean(downloadChat)}
           downloadError={exportError?.chatId === studio.chatId ? exportError.message : ""}
           onSelect={studio.selectVariation} onEdit={() => prompt.current?.focus()}
           onResize={toggleResize} onRatio={studio.resize} onDownload={download} ratioPicker={ratioPicker} />

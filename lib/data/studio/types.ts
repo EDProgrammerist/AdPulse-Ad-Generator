@@ -1,4 +1,5 @@
 import type { StaticImageData } from "next/image";
+import type { StudioVariations } from "@/lib/studio/variations";
 
 export type StudioImage = {
   src: StaticImageData | string;
@@ -23,6 +24,7 @@ export type Message = {
   time: string;
   photo?: ProductPhoto;
   generation?: Generation;
+  variations?: StudioVariations;
 };
 
 export type Chat = {

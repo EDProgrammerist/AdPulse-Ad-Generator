@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { studioVariations } from "./variations";
 
 export const maxPhotoBytes = 10 * 1024 * 1024;
 export const maxPromptLength = 500;
@@ -28,6 +29,7 @@ export const savedSubmission = z.object({
   messageId: z.uuid(),
   messageTime: z.string(),
   photoId: z.uuid(),
+  variations: studioVariations.optional(),
 });
 
 export type StudioSubmission = z.infer<typeof studioSubmission>;

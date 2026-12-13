@@ -9,6 +9,8 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "check:uploads": "node scripts/check-uploads.mts",
+    "check:generation-jobs": "npm exec --yes --package=tsx@4.23.16 -- tsx --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/check-generation-jobs.ts",
+    "sweep": "npm exec --yes --package=tsx@4.23.16 -- tsx --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/sweep-generations.ts",
     "postinstall": "prisma skills sync || exit 0"
   },
   "dependencies": {

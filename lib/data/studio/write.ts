@@ -5,6 +5,8 @@ import type { Scalars } from "@prisma/orm-postgres/family-contract/types";
 import type { Models } from "@/prisma/contract.d";
 import { db } from "@/prisma/db";
 import type { StudioSubmission } from "@/lib/studio/uploads";
+import { variationSlots } from "@/lib/studio/variations";
+import { GenerationLimitError, isUniqueViolation, queueVariations, readOwnedVariations } from "./generations";
 import { messageTime, sidebarDate } from "./history";
 
 type VerifiedPhoto = Pick<Scalars<Models.public_Asset>, "cloudinaryAssetId" | "publicId" | "width" | "height" | "bytes" | "format">;
@@ -31,6 +33,7 @@ export async function readSavedBrief(userId: string, submission: StudioSubmissio
   if (!chat || !photo || (submission.photo.kind === "saved" ? photo.id !== submission.photo.id : photo.publicId !== publicId)) {
     return { status: "conflict" } as const;
   }
+  const generation = await readOwnedVariations(userId, message.id);
   return {
     status: "saved",
     data: {
@@ -40,11 +43,12 @@ export async function readSavedBrief(userId: string, submission: StudioSubmissio
       messageId: message.id,
       messageTime: messageTime.format(message.createdAt),
       photoId: photo.id,
+      variations: generation?.variations,
     },
   } as const;
 }
 
-export async function saveStudioBrief(userId: string, submission: StudioSubmission, photo: VerifiedPhoto) {
+export async function saveStudioBrief(userId: string, submission: StudioSubmission, photo: VerifiedPhoto, limit: number) {
   try {
     const result = await db.transaction(async tx => {
       const { User, Chat, Asset, Message } = tx.orm.public;
@@ -74,13 +78,16 @@ export async function saveStudioBrief(userId: string, submission: StudioSubmissi
           cloudinaryAssetId: photo.cloudinaryAssetId, publicId: photo.publicId, width: photo.width,
           height: photo.height, bytes: photo.bytes, format: photo.format, headline: null, createdAt: now });
       }
-      await Message.create({ id: randomUUID(), userId, chatId, photoAssetId: photoId, sourceAssetId: null,
+      const messageId = randomUUID();
+      await Message.create({ id: messageId, userId, chatId, photoAssetId: photoId, sourceAssetId: null,
         role: "user", action: "generate", text: submission.prompt, idempotencyKey: submission.requestId, createdAt: now });
+      await queueVariations(tx, { userId, chatId, messageId, sourceAssetId: photoId, providerInput: submission.prompt },
+        now, limit, variationSlots, 1);
       return "created";
     });
     if (result === "missing") return { status: "missing" } as const;
   } catch (error) {
-    if (!(error instanceof Error && "sqlState" in error && error.sqlState === "23505")) throw error;
+    if (!isUniqueViolation(error) && !(error instanceof GenerationLimitError)) throw error;
     const replay = await readSavedBrief(userId, submission, photo.publicId);
     if (replay) return replay;
     throw error;

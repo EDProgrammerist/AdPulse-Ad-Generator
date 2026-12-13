@@ -4,14 +4,16 @@ import { Badge, Button, Field, IconButton } from "@/components/ui/controls";
 import { ActionCard, Brand, Media, Panel } from "@/components/ui/presentation";
 import type { Message, ProductPhoto } from "@/lib/data/studio/types";
 import { maxPromptLength } from "@/lib/studio/uploads";
-import { statusCopy, VariationStrip } from "./results";
+import { statusCopy, VariationStrip, VariationTile } from "./results";
 import styles from "./studio.module.css";
 
-function ChatMessage({ message, selectedId, showPhoto, onSelect }: {
+function ChatMessage({ message, selectedId, showPhoto, pollError, onSelect, onRetry }: {
   message: Message;
   selectedId?: string;
   showPhoto: boolean;
+  pollError?: string;
   onSelect: (id: string) => void;
+  onRetry: (messageId: string, attemptId: string) => Promise<void>;
 }) {
   const generation = message.generation;
   const status = generation?.status;
@@ -37,14 +39,19 @@ function ChatMessage({ message, selectedId, showPhoto, onSelect }: {
         </div>
         {generation?.status === "succeeded" && <VariationStrip variations={generation.variations}
           label={`Conversation variations at ${message.time}`} selectedId={selectedId} onSelect={onSelect} />}
+        {message.variations && <div className={styles.liveVariations} role="group" aria-label="Ad variations">
+          {message.variations.map(variation => <VariationTile key={variation.attemptId} variation={variation}
+            selectedId={selectedId} onSelect={onSelect} onRetry={id => onRetry(message.id, id)} />)}
+          {pollError && <p className={styles.error} role="status">{pollError}</p>}
+        </div>}
       </div>
     </li>
   );
 }
 
-export function Conversation({ messages, selectedId, prompt, photo, error, uploading, saving, saved,
+export function Conversation({ messages, selectedId, prompt, photo, error, uploading, saving, pollErrors,
   canSubmit, resizing, promptRef, onPhoto, onCancelUpload, onRemove, onPrompt, onSubmit, onSelect,
-  onEdit, onResize, onNew }: {
+  onRetry, onEdit, onResize, onNew }: {
   messages: readonly Message[];
   selectedId?: string;
   prompt: string;
@@ -52,7 +59,7 @@ export function Conversation({ messages, selectedId, prompt, photo, error, uploa
   error?: string;
   uploading?: boolean;
   saving?: boolean;
-  saved?: boolean;
+  pollErrors: Readonly<Record<string, string>>;
   canSubmit: boolean;
   resizing: boolean;
   promptRef: Ref<HTMLTextAreaElement>;
@@ -62,6 +69,7 @@ export function Conversation({ messages, selectedId, prompt, photo, error, uploa
   onPrompt: (prompt: string) => void;
   onSubmit: () => void;
   onSelect: (id: string) => void;
+  onRetry: (messageId: string, attemptId: string) => Promise<void>;
   onEdit: () => void;
   onResize: () => void;
   onNew: () => void;
@@ -82,7 +90,8 @@ export function Conversation({ messages, selectedId, prompt, photo, error, uploa
         <ol className={styles.transcript} aria-label="Conversation messages">
           {messages.map((message, index) => <ChatMessage key={message.id} message={message} selectedId={selectedId}
             showPhoto={Boolean(message.photo && message.photo.id !== photo?.id
-              && message.photo.id !== messages[index - 1]?.photo?.id)} onSelect={onSelect} />)}
+              && message.photo.id !== messages[index - 1]?.photo?.id)} pollError={pollErrors[message.id]}
+            onSelect={onSelect} onRetry={onRetry} />)}
         </ol>
       )}
 
@@ -124,8 +133,6 @@ export function Conversation({ messages, selectedId, prompt, photo, error, uploa
             <Button variant="secondary" shape="field" onClick={onNew}><Plus aria-hidden /> NEW CHAT</Button>
           </>}
         </div>
-        {saved ? <p role="status">Photo and brief saved.</p>
-          : <p className={styles.demoNote}>Generate saves your photo and brief in this Studio preview.</p>}
       </form>
     </Panel>
   );

@@ -12,7 +12,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ upl
   try {
     const photo = await readPendingPhoto(userId, id.data);
     if (!photo) return new Response(null, { status: 404, headers: imageHeaders });
-    return deliverStudioImage(photo.publicId, photo.format);
+    return deliverStudioImage(photo.publicId, photo.format, photo.bytes);
   } catch (error) {
     console.error("Cloudinary draft photo lookup failed", { errorType: error instanceof Error ? error.name : "unknown" });
     return new Response(null, { status: 502, headers: imageHeaders });

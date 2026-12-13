@@ -12,5 +12,5 @@ export async function GET(_request: Request, { params }: { params: Promise<{ ass
 
   const asset = await readStudioAsset(userId, id.data);
   if (!asset) return new Response(null, { status: 404, headers: imageHeaders });
-  return deliverStudioImage(asset.publicId, asset.format);
+  return deliverStudioImage(asset.publicId, asset.format, asset.bytes);
 }

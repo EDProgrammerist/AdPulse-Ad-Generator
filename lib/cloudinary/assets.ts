@@ -15,7 +15,7 @@ const assetMetadata = z.object({
 
 export class CloudinaryError extends Error {}
 
-function cloudinaryConfig() {
+export function cloudinaryConfig() {
   const value = process.env.CLOUDINARY_URL;
   if (!value) throw new Error("CLOUDINARY_URL is missing. Set it for the development Cloudinary product environment.");
   const url = URL.parse(value);
@@ -29,7 +29,7 @@ function cloudinaryConfig() {
   };
 }
 
-function basicAuthorization(apiKey: string, apiSecret: string) {
+export function basicAuthorization(apiKey: string, apiSecret: string) {
   return `Basic ${Buffer.from(`${apiKey}:${apiSecret}`).toString("base64")}`;
 }
 
@@ -75,6 +75,11 @@ export function signPhotoUpload(userId: string) {
 }
 
 export async function readAuthenticatedImage(publicId: string) {
+  const image = await readStoredImage(publicId);
+  return image && image.bytes <= maxPhotoBytes ? image : null;
+}
+
+export async function readStoredImage(publicId: string) {
   const { cloudName, apiKey, apiSecret } = cloudinaryConfig();
   try {
     const response = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/resources/image/authenticated/${encodeURIComponent(publicId)}`, {
@@ -86,7 +91,7 @@ export async function readAuthenticatedImage(publicId: string) {
     if (!response.ok) throw new CloudinaryError(`Cloudinary Admin API returned ${response.status}.`);
 
     const parsed = assetMetadata.extend({ asset_folder: z.string().optional() }).safeParse(await response.json());
-    if (!parsed.success || parsed.data.public_id !== publicId || parsed.data.bytes > maxPhotoBytes) return null;
+    if (!parsed.success || parsed.data.public_id !== publicId) return null;
     return { ...imageMetadata(parsed.data), folder: parsed.data.asset_folder };
   } catch (error) {
     if (error instanceof CloudinaryError) throw error;
@@ -100,24 +105,32 @@ export async function readPendingPhoto(userId: string, id: string) {
 }
 
 export async function uploadAuthenticatedImage(file: File, publicId: string) {
+  const image = await uploadPrivateImage(file, publicId);
+  if (image.bytes > maxPhotoBytes) throw new Error("Cloudinary returned an oversized seed image.");
+  return image;
+}
+
+export async function uploadPrivateImage(file: File | string, publicId: string) {
   const { cloudName, apiKey, apiSecret } = cloudinaryConfig();
   const form = new FormData();
   form.set("file", file);
   form.set("public_id", publicId);
   form.set("type", "authenticated");
   form.set("overwrite", "false");
+  form.set("allowed_formats", photoFormat.options.join(","));
 
   const response = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, {
     method: "POST",
     headers: { Authorization: basicAuthorization(apiKey, apiSecret) },
     body: form,
+    redirect: "error",
     signal: AbortSignal.timeout(30_000),
   });
-  if (!response.ok) throw new Error(`Cloudinary refused the seed image upload (${response.status}).`);
+  if (!response.ok) throw new CloudinaryError(`Cloudinary refused the authenticated image upload (${response.status}).`);
 
   const parsed = assetMetadata.safeParse(await response.json());
-  if (!parsed.success || parsed.data.public_id !== publicId || parsed.data.bytes > maxPhotoBytes) {
-    throw new Error("Cloudinary returned unexpected metadata for the seed image.");
+  if (!parsed.success || parsed.data.public_id !== publicId) {
+    throw new CloudinaryError("Cloudinary returned unexpected authenticated image metadata.");
   }
   return imageMetadata(parsed.data);
 }
