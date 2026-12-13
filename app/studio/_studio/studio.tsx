@@ -1,15 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { sampleStudioData } from "@/lib/data/studio/sample";
+import { exportImage } from "@/lib/data/studio/export-image";
+import { generateSample } from "@/lib/data/studio/sample";
+import type { Chat } from "@/lib/data/studio/types";
 import { Conversation } from "./conversation";
 import { ChatHistory, StudioHeader } from "./navigation";
 import { Preview } from "./results";
 import { useStudio } from "./use-studio";
 import styles from "./studio.module.css";
 
-export function Studio() {
-  const studio = useStudio(sampleStudioData);
+export function Studio({ chats }: { chats: readonly Chat[] }) {
+  const studio = useStudio({ initialChats: chats, initialChatId: chats[0]?.id ?? "draft", generate: generateSample });
   const [historyOpen, setHistoryOpen] = useState(false);
   const [resizeChat, setResizeChat] = useState<string>();
   const [downloadChat, setDownloadChat] = useState<string>();
@@ -56,7 +58,7 @@ export function Studio() {
     setDownloadChat(chatId);
     setExportError(undefined);
     try {
-      const blob = await sampleStudioData.exportImage(studio.selected, ratio);
+      const blob = await exportImage(studio.selected, ratio);
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
@@ -81,7 +83,7 @@ export function Studio() {
         <ChatHistory chats={studio.chats} activeId={studio.chatId} open={historyOpen}
           onNew={newChat} onSelect={selectChat} />
         <Conversation messages={studio.messages} latest={studio.latest} selectedId={studio.selected?.id}
-          demo={sampleStudioData.demo} prompt={studio.draft.prompt} photo={studio.photo}
+          demo prompt={studio.draft.prompt} photo={studio.photo}
           error={studio.draft.error} checkingPhoto={studio.draft.checkingPhoto} pending={studio.pending}
           canSubmit={studio.canSubmit} resizing={resizing} promptRef={prompt}
           onPhoto={studio.choosePhoto} onRemove={studio.removePhoto} onPrompt={studio.setPrompt}

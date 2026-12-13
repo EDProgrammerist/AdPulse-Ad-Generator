@@ -35,9 +35,9 @@ export function useStudio(data: StudioData) {
 
   const chat = chats.find(item => item.id === chatId);
   const messages = chat?.messages ?? [];
-  const draft = drafts[chatId] ?? { ...emptyDraft, prompt: chat?.draftPrompt ?? "" };
+  const draft = drafts[chatId] ?? emptyDraft;
   const photo = draft.photo === undefined ? chat?.photo : draft.photo;
-  const selection = selections[chatId] ?? initialSelection;
+  const selection = selections[chatId] ?? { ...initialSelection, variationId: chat?.selectedAssetId };
   const latest = messages.findLast(message => message.generation)?.generation;
   const completed = messages.flatMap(message =>
     message.generation?.status === "succeeded" ? [message.generation] : []);

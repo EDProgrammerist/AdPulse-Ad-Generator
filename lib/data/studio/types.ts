@@ -28,17 +28,15 @@ export type Chat = {
   id: string;
   title: string;
   time: string;
-  photo: ProductPhoto;
+  photo?: ProductPhoto;
   messages: readonly Message[];
-  draftPrompt?: string;
+  selectedAssetId?: string;
 };
 
 export type StudioData = {
   initialChats: readonly Chat[];
   initialChatId: string;
-  demo: boolean;
   generate: (job: Generation, publish: (state: Generation) => void, signal: AbortSignal) => Promise<void>;
-  exportImage: (image: Variation, ratio: Ratio) => Promise<Blob>;
 };
 
 export const ratios = ["1:1", "4:5", "16:9"] as const;

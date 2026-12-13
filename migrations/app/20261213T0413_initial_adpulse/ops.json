@@ -1,0 +1,2382 @@
+[
+  {
+    "id": "schema.public",
+    "label": "Create schema \"public\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Create schema \"public\"",
+        "sql": "CREATE SCHEMA IF NOT EXISTS \"public\"",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "table.Asset",
+    "label": "Create table \"Asset\"",
+    "summary": "Creates table \"Asset\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "Asset"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"Asset\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Asset\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"Asset\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"Asset\"",
+        "sql": "CREATE TABLE \"public\".\"Asset\" (\n  \"bytes\" int4 NOT NULL,\n  \"chatId\" uuid NOT NULL,\n  \"cloudinaryAssetId\" text NOT NULL,\n  \"createdAt\" timestamptz(3) NOT NULL,\n  \"format\" text NOT NULL,\n  \"generationId\" uuid,\n  \"headline\" text,\n  \"height\" int4 NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"kind\" text NOT NULL,\n  \"parentId\" uuid,\n  \"publicId\" text NOT NULL,\n  \"userId\" text NOT NULL,\n  \"width\" int4 NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"Asset_kind_check_23a405b2\" CHECK (\"kind\" IN ('upload', 'result')),\n  CONSTRAINT \"asset_kind_fields_800a316c\" CHECK ((kind = 'upload' AND \"parentId\" IS NULL AND \"generationId\" IS NULL AND headline IS NULL AND bytes <= 10485760 AND format IN ('jpg', 'jpeg', 'png', 'webp')) OR (kind = 'result' AND \"parentId\" IS NOT NULL AND \"generationId\" IS NOT NULL AND \"publicId\" = 'generations/' || \"generationId\"::text)),\n  CONSTRAINT \"asset_positive_dimensions_and_size_35c4a2f5\" CHECK (width > 0 AND height > 0 AND bytes > 0)\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"Asset\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"Asset\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"Asset\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.Chat",
+    "label": "Create table \"Chat\"",
+    "summary": "Creates table \"Chat\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "Chat"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"Chat\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Chat\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"Chat\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"Chat\"",
+        "sql": "CREATE TABLE \"public\".\"Chat\" (\n  \"createdAt\" timestamptz(3) NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"lastActivityAt\" timestamptz(3) NOT NULL,\n  \"selectedAssetId\" uuid,\n  \"title\" text NOT NULL,\n  \"userId\" text NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"Chat\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"Chat\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"Chat\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.CreditEntry",
+    "label": "Create table \"CreditEntry\"",
+    "summary": "Creates table \"CreditEntry\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "CreditEntry"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"CreditEntry\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"CreditEntry\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"CreditEntry\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"CreditEntry\"",
+        "sql": "CREATE TABLE \"public\".\"CreditEntry\" (\n  \"amount\" int4 NOT NULL,\n  \"createdAt\" timestamptz(3) NOT NULL,\n  \"generationId\" uuid NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"kind\" text NOT NULL,\n  \"month\" date NOT NULL,\n  \"userId\" text NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"CreditEntry_kind_check_95439bf8\" CHECK (\"kind\" IN ('charge', 'refund')),\n  CONSTRAINT \"credit_entry_positive_amount_2612d8b9\" CHECK (amount > 0)\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"CreditEntry\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"CreditEntry\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"CreditEntry\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.Generation",
+    "label": "Create table \"Generation\"",
+    "summary": "Creates table \"Generation\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "Generation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"Generation\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Generation\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"Generation\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"Generation\"",
+        "sql": "CREATE TABLE \"public\".\"Generation\" (\n  \"action\" text NOT NULL,\n  \"chatId\" uuid NOT NULL,\n  \"createdAt\" timestamptz(3) NOT NULL,\n  \"error\" text,\n  \"finishedAt\" timestamptz(3),\n  \"id\" uuid NOT NULL,\n  \"idempotencyKey\" text NOT NULL,\n  \"messageId\" uuid,\n  \"providerInput\" text NOT NULL,\n  \"providerTaskId\" text,\n  \"sourceAssetId\" uuid NOT NULL,\n  \"startedAt\" timestamptz(3),\n  \"status\" text NOT NULL,\n  \"userId\" text NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"Generation_action_check_b767a645\" CHECK (\"action\" IN ('generate', 'edit', 'background', 'remove', 'fill')),\n  CONSTRAINT \"Generation_status_check_d0e38641\" CHECK (\"status\" IN ('queued', 'running', 'succeeded', 'failed')),\n  CONSTRAINT \"generation_status_times_2702a6ac\" CHECK ((status = 'queued' AND \"startedAt\" IS NULL AND \"finishedAt\" IS NULL) OR (status = 'running' AND \"startedAt\" IS NOT NULL AND \"finishedAt\" IS NULL) OR (status IN ('succeeded', 'failed') AND \"startedAt\" IS NOT NULL AND \"finishedAt\" IS NOT NULL))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"Generation\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"Generation\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"Generation\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.Message",
+    "label": "Create table \"Message\"",
+    "summary": "Creates table \"Message\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "Message"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"Message\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Message\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"Message\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"Message\"",
+        "sql": "CREATE TABLE \"public\".\"Message\" (\n  \"action\" text,\n  \"chatId\" uuid NOT NULL,\n  \"createdAt\" timestamptz(3) NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"idempotencyKey\" text,\n  \"photoAssetId\" uuid,\n  \"role\" text NOT NULL,\n  \"sourceAssetId\" uuid,\n  \"text\" text,\n  \"userId\" text NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"Message_action_check_25aff48d\" CHECK (\"action\" IN ('generate', 'edit', 'background', 'remove')),\n  CONSTRAINT \"Message_role_check_207dfd80\" CHECK (\"role\" IN ('user', 'assistant')),\n  CONSTRAINT \"message_input_required_f130e65f\" CHECK ((action <> 'generate' OR \"photoAssetId\" IS NOT NULL) AND (action NOT IN ('edit', 'background', 'remove') OR \"sourceAssetId\" IS NOT NULL)),\n  CONSTRAINT \"message_prompt_limits_cbbb987c\" CHECK (role <> 'user' OR text IS NULL OR (char_length(text) <= 500 AND text !~ '^[[:space:]]|[[:space:]]$')),\n  CONSTRAINT \"message_prompt_required_5f5eec2e\" CHECK (action NOT IN ('generate', 'edit') OR (text IS NOT NULL AND text ~ '[^[:space:]]')),\n  CONSTRAINT \"message_role_fields_4c5f6862\" CHECK ((role = 'user' AND action IS NOT NULL AND \"idempotencyKey\" IS NOT NULL) OR (role = 'assistant' AND action IS NULL AND text IS NOT NULL AND text ~ '[^[:space:]]'))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"Message\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"Message\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"Message\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.MonthlyUsage",
+    "label": "Create table \"MonthlyUsage\"",
+    "summary": "Creates table \"MonthlyUsage\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "MonthlyUsage"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"MonthlyUsage\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"MonthlyUsage\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"MonthlyUsage\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"MonthlyUsage\"",
+        "sql": "CREATE TABLE \"public\".\"MonthlyUsage\" (\n  \"month\" date NOT NULL,\n  \"used\" int4 NOT NULL,\n  \"userId\" text NOT NULL,\n  PRIMARY KEY (\"userId\", \"month\"),\n  CONSTRAINT \"monthly_usage_first_day_e3ce38e8\" CHECK (EXTRACT(DAY FROM month) = 1),\n  CONSTRAINT \"monthly_usage_nonnegative_d36d1cc4\" CHECK (used >= 0)\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"MonthlyUsage\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"MonthlyUsage\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"MonthlyUsage\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.User",
+    "label": "Create table \"User\"",
+    "summary": "Creates table \"User\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "User"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"User\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"User\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"User\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"User\"",
+        "sql": "CREATE TABLE \"public\".\"User\" (\n  \"id\" text NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"User\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"User\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"User\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "unique.Asset.Asset_cloudinaryAssetId_key",
+    "label": "Add unique constraint on \"Asset\" (cloudinaryAssetId)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "Asset_cloudinaryAssetId_key",
+        "table": "Asset"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"Asset_cloudinaryAssetId_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Asset_cloudinaryAssetId_key",
+          "public",
+          "\"public\".\"Asset\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"Asset_cloudinaryAssetId_key\" on \"Asset\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"Asset_cloudinaryAssetId_key\"",
+        "sql": "ALTER TABLE \"public\".\"Asset\" ADD CONSTRAINT \"Asset_cloudinaryAssetId_key\" UNIQUE (\"cloudinaryAssetId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"Asset_cloudinaryAssetId_key\" exists on (cloudinaryAssetId)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "Asset_cloudinaryAssetId_key",
+          "public",
+          "\"public\".\"Asset\"",
+          "u",
+          "[\"cloudinaryAssetId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.Asset.Asset_generationId_key",
+    "label": "Add unique constraint on \"Asset\" (generationId)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "Asset_generationId_key",
+        "table": "Asset"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"Asset_generationId_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Asset_generationId_key",
+          "public",
+          "\"public\".\"Asset\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"Asset_generationId_key\" on \"Asset\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"Asset_generationId_key\"",
+        "sql": "ALTER TABLE \"public\".\"Asset\" ADD CONSTRAINT \"Asset_generationId_key\" UNIQUE (\"generationId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"Asset_generationId_key\" exists on (generationId)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "Asset_generationId_key",
+          "public",
+          "\"public\".\"Asset\"",
+          "u",
+          "[\"generationId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.Asset.Asset_id_chatId_key",
+    "label": "Add unique constraint on \"Asset\" (id, chatId)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "Asset_id_chatId_key",
+        "table": "Asset"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"Asset_id_chatId_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Asset_id_chatId_key",
+          "public",
+          "\"public\".\"Asset\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"Asset_id_chatId_key\" on \"Asset\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"Asset_id_chatId_key\"",
+        "sql": "ALTER TABLE \"public\".\"Asset\" ADD CONSTRAINT \"Asset_id_chatId_key\" UNIQUE (\"id\", \"chatId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"Asset_id_chatId_key\" exists on (id, chatId)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "Asset_id_chatId_key",
+          "public",
+          "\"public\".\"Asset\"",
+          "u",
+          "[\"id\",\"chatId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.Asset.Asset_publicId_key",
+    "label": "Add unique constraint on \"Asset\" (publicId)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "Asset_publicId_key",
+        "table": "Asset"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"Asset_publicId_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Asset_publicId_key",
+          "public",
+          "\"public\".\"Asset\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"Asset_publicId_key\" on \"Asset\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"Asset_publicId_key\"",
+        "sql": "ALTER TABLE \"public\".\"Asset\" ADD CONSTRAINT \"Asset_publicId_key\" UNIQUE (\"publicId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"Asset_publicId_key\" exists on (publicId)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "Asset_publicId_key",
+          "public",
+          "\"public\".\"Asset\"",
+          "u",
+          "[\"publicId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.Chat.Chat_id_userId_key",
+    "label": "Add unique constraint on \"Chat\" (id, userId)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "Chat_id_userId_key",
+        "table": "Chat"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"Chat_id_userId_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Chat_id_userId_key",
+          "public",
+          "\"public\".\"Chat\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"Chat_id_userId_key\" on \"Chat\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"Chat_id_userId_key\"",
+        "sql": "ALTER TABLE \"public\".\"Chat\" ADD CONSTRAINT \"Chat_id_userId_key\" UNIQUE (\"id\", \"userId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"Chat_id_userId_key\" exists on (id, userId)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "Chat_id_userId_key",
+          "public",
+          "\"public\".\"Chat\"",
+          "u",
+          "[\"id\",\"userId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.CreditEntry.CreditEntry_generationId_kind_key",
+    "label": "Add unique constraint on \"CreditEntry\" (generationId, kind)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "CreditEntry_generationId_kind_key",
+        "table": "CreditEntry"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"CreditEntry_generationId_kind_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "CreditEntry_generationId_kind_key",
+          "public",
+          "\"public\".\"CreditEntry\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"CreditEntry_generationId_kind_key\" on \"CreditEntry\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"CreditEntry_generationId_kind_key\"",
+        "sql": "ALTER TABLE \"public\".\"CreditEntry\" ADD CONSTRAINT \"CreditEntry_generationId_kind_key\" UNIQUE (\"generationId\", \"kind\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"CreditEntry_generationId_kind_key\" exists on (generationId, kind)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "CreditEntry_generationId_kind_key",
+          "public",
+          "\"public\".\"CreditEntry\"",
+          "u",
+          "[\"generationId\",\"kind\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.Generation.Generation_id_chatId_key",
+    "label": "Add unique constraint on \"Generation\" (id, chatId)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "Generation_id_chatId_key",
+        "table": "Generation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"Generation_id_chatId_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Generation_id_chatId_key",
+          "public",
+          "\"public\".\"Generation\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"Generation_id_chatId_key\" on \"Generation\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"Generation_id_chatId_key\"",
+        "sql": "ALTER TABLE \"public\".\"Generation\" ADD CONSTRAINT \"Generation_id_chatId_key\" UNIQUE (\"id\", \"chatId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"Generation_id_chatId_key\" exists on (id, chatId)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "Generation_id_chatId_key",
+          "public",
+          "\"public\".\"Generation\"",
+          "u",
+          "[\"id\",\"chatId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.Generation.Generation_userId_idempotencyKey_key",
+    "label": "Add unique constraint on \"Generation\" (userId, idempotencyKey)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "Generation_userId_idempotencyKey_key",
+        "table": "Generation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"Generation_userId_idempotencyKey_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Generation_userId_idempotencyKey_key",
+          "public",
+          "\"public\".\"Generation\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"Generation_userId_idempotencyKey_key\" on \"Generation\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"Generation_userId_idempotencyKey_key\"",
+        "sql": "ALTER TABLE \"public\".\"Generation\" ADD CONSTRAINT \"Generation_userId_idempotencyKey_key\" UNIQUE (\"userId\", \"idempotencyKey\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"Generation_userId_idempotencyKey_key\" exists on (userId, idempotencyKey)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "Generation_userId_idempotencyKey_key",
+          "public",
+          "\"public\".\"Generation\"",
+          "u",
+          "[\"userId\",\"idempotencyKey\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.Message.Message_id_chatId_key",
+    "label": "Add unique constraint on \"Message\" (id, chatId)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "Message_id_chatId_key",
+        "table": "Message"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"Message_id_chatId_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Message_id_chatId_key",
+          "public",
+          "\"public\".\"Message\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"Message_id_chatId_key\" on \"Message\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"Message_id_chatId_key\"",
+        "sql": "ALTER TABLE \"public\".\"Message\" ADD CONSTRAINT \"Message_id_chatId_key\" UNIQUE (\"id\", \"chatId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"Message_id_chatId_key\" exists on (id, chatId)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "Message_id_chatId_key",
+          "public",
+          "\"public\".\"Message\"",
+          "u",
+          "[\"id\",\"chatId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.Message.Message_userId_idempotencyKey_key",
+    "label": "Add unique constraint on \"Message\" (userId, idempotencyKey)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "Message_userId_idempotencyKey_key",
+        "table": "Message"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"Message_userId_idempotencyKey_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Message_userId_idempotencyKey_key",
+          "public",
+          "\"public\".\"Message\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"Message_userId_idempotencyKey_key\" on \"Message\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"Message_userId_idempotencyKey_key\"",
+        "sql": "ALTER TABLE \"public\".\"Message\" ADD CONSTRAINT \"Message_userId_idempotencyKey_key\" UNIQUE (\"userId\", \"idempotencyKey\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"Message_userId_idempotencyKey_key\" exists on (userId, idempotencyKey)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "Message_userId_idempotencyKey_key",
+          "public",
+          "\"public\".\"Message\"",
+          "u",
+          "[\"userId\",\"idempotencyKey\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Asset.Asset_chatId_userId_idx_78a5fc80",
+    "label": "Create index \"Asset_chatId_userId_idx_78a5fc80\" on \"Asset\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Asset_chatId_userId_idx_78a5fc80",
+        "table": "Asset"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Asset_chatId_userId_idx_78a5fc80\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Asset_chatId_userId_idx_78a5fc80\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Asset_chatId_userId_idx_78a5fc80\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Asset_chatId_userId_idx_78a5fc80\"",
+        "sql": "CREATE INDEX \"Asset_chatId_userId_idx_78a5fc80\" ON \"public\".\"Asset\" (\"chatId\", \"userId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Asset_chatId_userId_idx_78a5fc80\" exists on \"Asset\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"Asset_chatId_userId_idx_78a5fc80\"",
+          "i",
+          "I",
+          "\"public\".\"Asset\"",
+          "btree",
+          "[\"chatId\",\"userId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Asset.Asset_generationId_chatId_idx_0e915260",
+    "label": "Create index \"Asset_generationId_chatId_idx_0e915260\" on \"Asset\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Asset_generationId_chatId_idx_0e915260",
+        "table": "Asset"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Asset_generationId_chatId_idx_0e915260\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Asset_generationId_chatId_idx_0e915260\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Asset_generationId_chatId_idx_0e915260\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Asset_generationId_chatId_idx_0e915260\"",
+        "sql": "CREATE INDEX \"Asset_generationId_chatId_idx_0e915260\" ON \"public\".\"Asset\" (\"generationId\", \"chatId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Asset_generationId_chatId_idx_0e915260\" exists on \"Asset\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"Asset_generationId_chatId_idx_0e915260\"",
+          "i",
+          "I",
+          "\"public\".\"Asset\"",
+          "btree",
+          "[\"generationId\",\"chatId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Asset.Asset_parentId_chatId_idx_8ae575da",
+    "label": "Create index \"Asset_parentId_chatId_idx_8ae575da\" on \"Asset\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Asset_parentId_chatId_idx_8ae575da",
+        "table": "Asset"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Asset_parentId_chatId_idx_8ae575da\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Asset_parentId_chatId_idx_8ae575da\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Asset_parentId_chatId_idx_8ae575da\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Asset_parentId_chatId_idx_8ae575da\"",
+        "sql": "CREATE INDEX \"Asset_parentId_chatId_idx_8ae575da\" ON \"public\".\"Asset\" (\"parentId\", \"chatId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Asset_parentId_chatId_idx_8ae575da\" exists on \"Asset\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"Asset_parentId_chatId_idx_8ae575da\"",
+          "i",
+          "I",
+          "\"public\".\"Asset\"",
+          "btree",
+          "[\"parentId\",\"chatId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Chat.Chat_selectedAssetId_id_idx_ec52ee4b",
+    "label": "Create index \"Chat_selectedAssetId_id_idx_ec52ee4b\" on \"Chat\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Chat_selectedAssetId_id_idx_ec52ee4b",
+        "table": "Chat"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Chat_selectedAssetId_id_idx_ec52ee4b\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Chat_selectedAssetId_id_idx_ec52ee4b\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Chat_selectedAssetId_id_idx_ec52ee4b\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Chat_selectedAssetId_id_idx_ec52ee4b\"",
+        "sql": "CREATE INDEX \"Chat_selectedAssetId_id_idx_ec52ee4b\" ON \"public\".\"Chat\" (\"selectedAssetId\", \"id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Chat_selectedAssetId_id_idx_ec52ee4b\" exists on \"Chat\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"Chat_selectedAssetId_id_idx_ec52ee4b\"",
+          "i",
+          "I",
+          "\"public\".\"Chat\"",
+          "btree",
+          "[\"selectedAssetId\",\"id\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Chat.Chat_userId_idx_a489d58a",
+    "label": "Create index \"Chat_userId_idx_a489d58a\" on \"Chat\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Chat_userId_idx_a489d58a",
+        "table": "Chat"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Chat_userId_idx_a489d58a\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Chat_userId_idx_a489d58a\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Chat_userId_idx_a489d58a\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Chat_userId_idx_a489d58a\"",
+        "sql": "CREATE INDEX \"Chat_userId_idx_a489d58a\" ON \"public\".\"Chat\" (\"userId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Chat_userId_idx_a489d58a\" exists on \"Chat\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"Chat_userId_idx_a489d58a\"",
+          "i",
+          "I",
+          "\"public\".\"Chat\"",
+          "btree",
+          "[\"userId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Chat.Chat_userId_lastActivityAt_id_idx_86bdd9cb",
+    "label": "Create index \"Chat_userId_lastActivityAt_id_idx_86bdd9cb\" on \"Chat\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Chat_userId_lastActivityAt_id_idx_86bdd9cb",
+        "table": "Chat"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Chat_userId_lastActivityAt_id_idx_86bdd9cb\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Chat_userId_lastActivityAt_id_idx_86bdd9cb\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Chat_userId_lastActivityAt_id_idx_86bdd9cb\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Chat_userId_lastActivityAt_id_idx_86bdd9cb\"",
+        "sql": "CREATE INDEX \"Chat_userId_lastActivityAt_id_idx_86bdd9cb\" ON \"public\".\"Chat\" (\"userId\", \"lastActivityAt\", \"id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Chat_userId_lastActivityAt_id_idx_86bdd9cb\" exists on \"Chat\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"Chat_userId_lastActivityAt_id_idx_86bdd9cb\"",
+          "i",
+          "I",
+          "\"public\".\"Chat\"",
+          "btree",
+          "[\"userId\",\"lastActivityAt\",\"id\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.CreditEntry.CreditEntry_userId_month_idx_3048d3ae",
+    "label": "Create index \"CreditEntry_userId_month_idx_3048d3ae\" on \"CreditEntry\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "CreditEntry_userId_month_idx_3048d3ae",
+        "table": "CreditEntry"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"CreditEntry_userId_month_idx_3048d3ae\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"CreditEntry_userId_month_idx_3048d3ae\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"CreditEntry_userId_month_idx_3048d3ae\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"CreditEntry_userId_month_idx_3048d3ae\"",
+        "sql": "CREATE INDEX \"CreditEntry_userId_month_idx_3048d3ae\" ON \"public\".\"CreditEntry\" (\"userId\", \"month\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"CreditEntry_userId_month_idx_3048d3ae\" exists on \"CreditEntry\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"CreditEntry_userId_month_idx_3048d3ae\"",
+          "i",
+          "I",
+          "\"public\".\"CreditEntry\"",
+          "btree",
+          "[\"userId\",\"month\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Generation.Generation_chatId_userId_idx_78a5fc80",
+    "label": "Create index \"Generation_chatId_userId_idx_78a5fc80\" on \"Generation\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Generation_chatId_userId_idx_78a5fc80",
+        "table": "Generation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Generation_chatId_userId_idx_78a5fc80\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Generation_chatId_userId_idx_78a5fc80\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Generation_chatId_userId_idx_78a5fc80\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Generation_chatId_userId_idx_78a5fc80\"",
+        "sql": "CREATE INDEX \"Generation_chatId_userId_idx_78a5fc80\" ON \"public\".\"Generation\" (\"chatId\", \"userId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Generation_chatId_userId_idx_78a5fc80\" exists on \"Generation\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"Generation_chatId_userId_idx_78a5fc80\"",
+          "i",
+          "I",
+          "\"public\".\"Generation\"",
+          "btree",
+          "[\"chatId\",\"userId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Generation.Generation_messageId_chatId_idx_1f8952f4",
+    "label": "Create index \"Generation_messageId_chatId_idx_1f8952f4\" on \"Generation\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Generation_messageId_chatId_idx_1f8952f4",
+        "table": "Generation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Generation_messageId_chatId_idx_1f8952f4\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Generation_messageId_chatId_idx_1f8952f4\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Generation_messageId_chatId_idx_1f8952f4\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Generation_messageId_chatId_idx_1f8952f4\"",
+        "sql": "CREATE INDEX \"Generation_messageId_chatId_idx_1f8952f4\" ON \"public\".\"Generation\" (\"messageId\", \"chatId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Generation_messageId_chatId_idx_1f8952f4\" exists on \"Generation\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"Generation_messageId_chatId_idx_1f8952f4\"",
+          "i",
+          "I",
+          "\"public\".\"Generation\"",
+          "btree",
+          "[\"messageId\",\"chatId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Generation.Generation_messageId_idx_3cdded8d",
+    "label": "Create index \"Generation_messageId_idx_3cdded8d\" on \"Generation\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Generation_messageId_idx_3cdded8d",
+        "table": "Generation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Generation_messageId_idx_3cdded8d\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Generation_messageId_idx_3cdded8d\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Generation_messageId_idx_3cdded8d\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Generation_messageId_idx_3cdded8d\"",
+        "sql": "CREATE INDEX \"Generation_messageId_idx_3cdded8d\" ON \"public\".\"Generation\" (\"messageId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Generation_messageId_idx_3cdded8d\" exists on \"Generation\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"Generation_messageId_idx_3cdded8d\"",
+          "i",
+          "I",
+          "\"public\".\"Generation\"",
+          "btree",
+          "[\"messageId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Generation.Generation_sourceAssetId_chatId_idx_641bf39c",
+    "label": "Create index \"Generation_sourceAssetId_chatId_idx_641bf39c\" on \"Generation\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Generation_sourceAssetId_chatId_idx_641bf39c",
+        "table": "Generation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Generation_sourceAssetId_chatId_idx_641bf39c\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Generation_sourceAssetId_chatId_idx_641bf39c\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Generation_sourceAssetId_chatId_idx_641bf39c\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Generation_sourceAssetId_chatId_idx_641bf39c\"",
+        "sql": "CREATE INDEX \"Generation_sourceAssetId_chatId_idx_641bf39c\" ON \"public\".\"Generation\" (\"sourceAssetId\", \"chatId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Generation_sourceAssetId_chatId_idx_641bf39c\" exists on \"Generation\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"Generation_sourceAssetId_chatId_idx_641bf39c\"",
+          "i",
+          "I",
+          "\"public\".\"Generation\"",
+          "btree",
+          "[\"sourceAssetId\",\"chatId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Generation.generation_active_by_time_856e96bb",
+    "label": "Create index \"generation_active_by_time_856e96bb\" on \"Generation\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "generation_active_by_time_856e96bb",
+        "table": "Generation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"generation_active_by_time_856e96bb\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"generation_active_by_time_856e96bb\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"generation_active_by_time_856e96bb\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"generation_active_by_time_856e96bb\"",
+        "sql": "CREATE INDEX \"generation_active_by_time_856e96bb\" ON \"public\".\"Generation\" (\"createdAt\", \"id\") WHERE (status IN ('queued', 'running'))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"generation_active_by_time_856e96bb\" exists on \"Generation\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NOT NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"generation_active_by_time_856e96bb\"",
+          "i",
+          "I",
+          "\"public\".\"Generation\"",
+          "btree",
+          "[\"createdAt\",\"id\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Generation.generation_fill_once_5679121e",
+    "label": "Create index \"generation_fill_once_5679121e\" on \"Generation\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "generation_fill_once_5679121e",
+        "table": "Generation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"generation_fill_once_5679121e\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"generation_fill_once_5679121e\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"generation_fill_once_5679121e\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"generation_fill_once_5679121e\"",
+        "sql": "CREATE UNIQUE INDEX \"generation_fill_once_5679121e\" ON \"public\".\"Generation\" (\"sourceAssetId\", \"action\") WHERE (action = 'fill' AND status IN ('queued', 'running', 'succeeded'))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"generation_fill_once_5679121e\" exists on \"Generation\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NOT NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"generation_fill_once_5679121e\"",
+          "i",
+          "I",
+          "\"public\".\"Generation\"",
+          "btree",
+          "[\"sourceAssetId\",\"action\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Message.Message_chatId_createdAt_id_idx_b3ce5307",
+    "label": "Create index \"Message_chatId_createdAt_id_idx_b3ce5307\" on \"Message\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Message_chatId_createdAt_id_idx_b3ce5307",
+        "table": "Message"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Message_chatId_createdAt_id_idx_b3ce5307\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Message_chatId_createdAt_id_idx_b3ce5307\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Message_chatId_createdAt_id_idx_b3ce5307\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Message_chatId_createdAt_id_idx_b3ce5307\"",
+        "sql": "CREATE INDEX \"Message_chatId_createdAt_id_idx_b3ce5307\" ON \"public\".\"Message\" (\"chatId\", \"createdAt\", \"id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Message_chatId_createdAt_id_idx_b3ce5307\" exists on \"Message\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"Message_chatId_createdAt_id_idx_b3ce5307\"",
+          "i",
+          "I",
+          "\"public\".\"Message\"",
+          "btree",
+          "[\"chatId\",\"createdAt\",\"id\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Message.Message_chatId_userId_idx_78a5fc80",
+    "label": "Create index \"Message_chatId_userId_idx_78a5fc80\" on \"Message\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Message_chatId_userId_idx_78a5fc80",
+        "table": "Message"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Message_chatId_userId_idx_78a5fc80\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Message_chatId_userId_idx_78a5fc80\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Message_chatId_userId_idx_78a5fc80\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Message_chatId_userId_idx_78a5fc80\"",
+        "sql": "CREATE INDEX \"Message_chatId_userId_idx_78a5fc80\" ON \"public\".\"Message\" (\"chatId\", \"userId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Message_chatId_userId_idx_78a5fc80\" exists on \"Message\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"Message_chatId_userId_idx_78a5fc80\"",
+          "i",
+          "I",
+          "\"public\".\"Message\"",
+          "btree",
+          "[\"chatId\",\"userId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Message.Message_photoAssetId_chatId_idx_52488908",
+    "label": "Create index \"Message_photoAssetId_chatId_idx_52488908\" on \"Message\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Message_photoAssetId_chatId_idx_52488908",
+        "table": "Message"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Message_photoAssetId_chatId_idx_52488908\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Message_photoAssetId_chatId_idx_52488908\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Message_photoAssetId_chatId_idx_52488908\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Message_photoAssetId_chatId_idx_52488908\"",
+        "sql": "CREATE INDEX \"Message_photoAssetId_chatId_idx_52488908\" ON \"public\".\"Message\" (\"photoAssetId\", \"chatId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Message_photoAssetId_chatId_idx_52488908\" exists on \"Message\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"Message_photoAssetId_chatId_idx_52488908\"",
+          "i",
+          "I",
+          "\"public\".\"Message\"",
+          "btree",
+          "[\"photoAssetId\",\"chatId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Message.Message_sourceAssetId_chatId_idx_641bf39c",
+    "label": "Create index \"Message_sourceAssetId_chatId_idx_641bf39c\" on \"Message\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Message_sourceAssetId_chatId_idx_641bf39c",
+        "table": "Message"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Message_sourceAssetId_chatId_idx_641bf39c\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Message_sourceAssetId_chatId_idx_641bf39c\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Message_sourceAssetId_chatId_idx_641bf39c\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Message_sourceAssetId_chatId_idx_641bf39c\"",
+        "sql": "CREATE INDEX \"Message_sourceAssetId_chatId_idx_641bf39c\" ON \"public\".\"Message\" (\"sourceAssetId\", \"chatId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Message_sourceAssetId_chatId_idx_641bf39c\" exists on \"Message\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"Message_sourceAssetId_chatId_idx_641bf39c\"",
+          "i",
+          "I",
+          "\"public\".\"Message\"",
+          "btree",
+          "[\"sourceAssetId\",\"chatId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.MonthlyUsage.MonthlyUsage_userId_idx_a489d58a",
+    "label": "Create index \"MonthlyUsage_userId_idx_a489d58a\" on \"MonthlyUsage\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "MonthlyUsage_userId_idx_a489d58a",
+        "table": "MonthlyUsage"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"MonthlyUsage_userId_idx_a489d58a\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"MonthlyUsage_userId_idx_a489d58a\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"MonthlyUsage_userId_idx_a489d58a\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"MonthlyUsage_userId_idx_a489d58a\"",
+        "sql": "CREATE INDEX \"MonthlyUsage_userId_idx_a489d58a\" ON \"public\".\"MonthlyUsage\" (\"userId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"MonthlyUsage_userId_idx_a489d58a\" exists on \"MonthlyUsage\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"MonthlyUsage_userId_idx_a489d58a\"",
+          "i",
+          "I",
+          "\"public\".\"MonthlyUsage\"",
+          "btree",
+          "[\"userId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Asset.Asset_chatId_userId_fkey",
+    "label": "Add foreign key \"Asset_chatId_userId_fkey\" on \"Asset\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "Asset_chatId_userId_fkey",
+        "table": "Asset"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Asset_chatId_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Asset_chatId_userId_fkey",
+          "public",
+          "\"public\".\"Asset\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"Asset_chatId_userId_fkey\" on \"Asset\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Asset_chatId_userId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"Asset\"\nADD CONSTRAINT \"Asset_chatId_userId_fkey\"\nFOREIGN KEY (\"chatId\", \"userId\")\nREFERENCES \"public\".\"Chat\" (\"id\", \"userId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Asset_chatId_userId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "Asset_chatId_userId_fkey",
+          "public",
+          "\"public\".\"Asset\"",
+          "f",
+          "[\"chatId\",\"userId\"]",
+          "\"public\".\"Chat\"",
+          "[\"id\",\"userId\"]",
+          "a",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Asset.Asset_generationId_chatId_fkey",
+    "label": "Add foreign key \"Asset_generationId_chatId_fkey\" on \"Asset\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "Asset_generationId_chatId_fkey",
+        "table": "Asset"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Asset_generationId_chatId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Asset_generationId_chatId_fkey",
+          "public",
+          "\"public\".\"Asset\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"Asset_generationId_chatId_fkey\" on \"Asset\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Asset_generationId_chatId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"Asset\"\nADD CONSTRAINT \"Asset_generationId_chatId_fkey\"\nFOREIGN KEY (\"generationId\", \"chatId\")\nREFERENCES \"public\".\"Generation\" (\"id\", \"chatId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Asset_generationId_chatId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "Asset_generationId_chatId_fkey",
+          "public",
+          "\"public\".\"Asset\"",
+          "f",
+          "[\"generationId\",\"chatId\"]",
+          "\"public\".\"Generation\"",
+          "[\"id\",\"chatId\"]",
+          "a",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Asset.Asset_parentId_chatId_fkey",
+    "label": "Add foreign key \"Asset_parentId_chatId_fkey\" on \"Asset\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "Asset_parentId_chatId_fkey",
+        "table": "Asset"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Asset_parentId_chatId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Asset_parentId_chatId_fkey",
+          "public",
+          "\"public\".\"Asset\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"Asset_parentId_chatId_fkey\" on \"Asset\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Asset_parentId_chatId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"Asset\"\nADD CONSTRAINT \"Asset_parentId_chatId_fkey\"\nFOREIGN KEY (\"parentId\", \"chatId\")\nREFERENCES \"public\".\"Asset\" (\"id\", \"chatId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Asset_parentId_chatId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "Asset_parentId_chatId_fkey",
+          "public",
+          "\"public\".\"Asset\"",
+          "f",
+          "[\"parentId\",\"chatId\"]",
+          "\"public\".\"Asset\"",
+          "[\"id\",\"chatId\"]",
+          "a",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Chat.Chat_selectedAssetId_id_fkey",
+    "label": "Add foreign key \"Chat_selectedAssetId_id_fkey\" on \"Chat\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "Chat_selectedAssetId_id_fkey",
+        "table": "Chat"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Chat_selectedAssetId_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Chat_selectedAssetId_id_fkey",
+          "public",
+          "\"public\".\"Chat\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"Chat_selectedAssetId_id_fkey\" on \"Chat\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Chat_selectedAssetId_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"Chat\"\nADD CONSTRAINT \"Chat_selectedAssetId_id_fkey\"\nFOREIGN KEY (\"selectedAssetId\", \"id\")\nREFERENCES \"public\".\"Asset\" (\"id\", \"chatId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Chat_selectedAssetId_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "Chat_selectedAssetId_id_fkey",
+          "public",
+          "\"public\".\"Chat\"",
+          "f",
+          "[\"selectedAssetId\",\"id\"]",
+          "\"public\".\"Asset\"",
+          "[\"id\",\"chatId\"]",
+          "a",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Chat.Chat_userId_fkey",
+    "label": "Add foreign key \"Chat_userId_fkey\" on \"Chat\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "Chat_userId_fkey",
+        "table": "Chat"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Chat_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Chat_userId_fkey",
+          "public",
+          "\"public\".\"Chat\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"Chat_userId_fkey\" on \"Chat\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Chat_userId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"Chat\"\nADD CONSTRAINT \"Chat_userId_fkey\"\nFOREIGN KEY (\"userId\")\nREFERENCES \"public\".\"User\" (\"id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Chat_userId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "Chat_userId_fkey",
+          "public",
+          "\"public\".\"Chat\"",
+          "f",
+          "[\"userId\"]",
+          "\"public\".\"User\"",
+          "[\"id\"]",
+          "a",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.CreditEntry.CreditEntry_userId_month_fkey",
+    "label": "Add foreign key \"CreditEntry_userId_month_fkey\" on \"CreditEntry\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "CreditEntry_userId_month_fkey",
+        "table": "CreditEntry"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"CreditEntry_userId_month_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "CreditEntry_userId_month_fkey",
+          "public",
+          "\"public\".\"CreditEntry\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"CreditEntry_userId_month_fkey\" on \"CreditEntry\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"CreditEntry_userId_month_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"CreditEntry\"\nADD CONSTRAINT \"CreditEntry_userId_month_fkey\"\nFOREIGN KEY (\"userId\", \"month\")\nREFERENCES \"public\".\"MonthlyUsage\" (\"userId\", \"month\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"CreditEntry_userId_month_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "CreditEntry_userId_month_fkey",
+          "public",
+          "\"public\".\"CreditEntry\"",
+          "f",
+          "[\"userId\",\"month\"]",
+          "\"public\".\"MonthlyUsage\"",
+          "[\"userId\",\"month\"]",
+          "a",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Generation.Generation_chatId_userId_fkey",
+    "label": "Add foreign key \"Generation_chatId_userId_fkey\" on \"Generation\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "Generation_chatId_userId_fkey",
+        "table": "Generation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Generation_chatId_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Generation_chatId_userId_fkey",
+          "public",
+          "\"public\".\"Generation\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"Generation_chatId_userId_fkey\" on \"Generation\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Generation_chatId_userId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"Generation\"\nADD CONSTRAINT \"Generation_chatId_userId_fkey\"\nFOREIGN KEY (\"chatId\", \"userId\")\nREFERENCES \"public\".\"Chat\" (\"id\", \"userId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Generation_chatId_userId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "Generation_chatId_userId_fkey",
+          "public",
+          "\"public\".\"Generation\"",
+          "f",
+          "[\"chatId\",\"userId\"]",
+          "\"public\".\"Chat\"",
+          "[\"id\",\"userId\"]",
+          "a",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Generation.Generation_messageId_chatId_fkey",
+    "label": "Add foreign key \"Generation_messageId_chatId_fkey\" on \"Generation\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "Generation_messageId_chatId_fkey",
+        "table": "Generation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Generation_messageId_chatId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Generation_messageId_chatId_fkey",
+          "public",
+          "\"public\".\"Generation\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"Generation_messageId_chatId_fkey\" on \"Generation\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Generation_messageId_chatId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"Generation\"\nADD CONSTRAINT \"Generation_messageId_chatId_fkey\"\nFOREIGN KEY (\"messageId\", \"chatId\")\nREFERENCES \"public\".\"Message\" (\"id\", \"chatId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Generation_messageId_chatId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "Generation_messageId_chatId_fkey",
+          "public",
+          "\"public\".\"Generation\"",
+          "f",
+          "[\"messageId\",\"chatId\"]",
+          "\"public\".\"Message\"",
+          "[\"id\",\"chatId\"]",
+          "a",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Generation.Generation_sourceAssetId_chatId_fkey",
+    "label": "Add foreign key \"Generation_sourceAssetId_chatId_fkey\" on \"Generation\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "Generation_sourceAssetId_chatId_fkey",
+        "table": "Generation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Generation_sourceAssetId_chatId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Generation_sourceAssetId_chatId_fkey",
+          "public",
+          "\"public\".\"Generation\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"Generation_sourceAssetId_chatId_fkey\" on \"Generation\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Generation_sourceAssetId_chatId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"Generation\"\nADD CONSTRAINT \"Generation_sourceAssetId_chatId_fkey\"\nFOREIGN KEY (\"sourceAssetId\", \"chatId\")\nREFERENCES \"public\".\"Asset\" (\"id\", \"chatId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Generation_sourceAssetId_chatId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "Generation_sourceAssetId_chatId_fkey",
+          "public",
+          "\"public\".\"Generation\"",
+          "f",
+          "[\"sourceAssetId\",\"chatId\"]",
+          "\"public\".\"Asset\"",
+          "[\"id\",\"chatId\"]",
+          "a",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Message.Message_chatId_userId_fkey",
+    "label": "Add foreign key \"Message_chatId_userId_fkey\" on \"Message\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "Message_chatId_userId_fkey",
+        "table": "Message"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Message_chatId_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Message_chatId_userId_fkey",
+          "public",
+          "\"public\".\"Message\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"Message_chatId_userId_fkey\" on \"Message\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Message_chatId_userId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"Message\"\nADD CONSTRAINT \"Message_chatId_userId_fkey\"\nFOREIGN KEY (\"chatId\", \"userId\")\nREFERENCES \"public\".\"Chat\" (\"id\", \"userId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Message_chatId_userId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "Message_chatId_userId_fkey",
+          "public",
+          "\"public\".\"Message\"",
+          "f",
+          "[\"chatId\",\"userId\"]",
+          "\"public\".\"Chat\"",
+          "[\"id\",\"userId\"]",
+          "a",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Message.Message_photoAssetId_chatId_fkey",
+    "label": "Add foreign key \"Message_photoAssetId_chatId_fkey\" on \"Message\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "Message_photoAssetId_chatId_fkey",
+        "table": "Message"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Message_photoAssetId_chatId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Message_photoAssetId_chatId_fkey",
+          "public",
+          "\"public\".\"Message\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"Message_photoAssetId_chatId_fkey\" on \"Message\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Message_photoAssetId_chatId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"Message\"\nADD CONSTRAINT \"Message_photoAssetId_chatId_fkey\"\nFOREIGN KEY (\"photoAssetId\", \"chatId\")\nREFERENCES \"public\".\"Asset\" (\"id\", \"chatId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Message_photoAssetId_chatId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "Message_photoAssetId_chatId_fkey",
+          "public",
+          "\"public\".\"Message\"",
+          "f",
+          "[\"photoAssetId\",\"chatId\"]",
+          "\"public\".\"Asset\"",
+          "[\"id\",\"chatId\"]",
+          "a",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Message.Message_sourceAssetId_chatId_fkey",
+    "label": "Add foreign key \"Message_sourceAssetId_chatId_fkey\" on \"Message\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "Message_sourceAssetId_chatId_fkey",
+        "table": "Message"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Message_sourceAssetId_chatId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Message_sourceAssetId_chatId_fkey",
+          "public",
+          "\"public\".\"Message\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"Message_sourceAssetId_chatId_fkey\" on \"Message\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Message_sourceAssetId_chatId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"Message\"\nADD CONSTRAINT \"Message_sourceAssetId_chatId_fkey\"\nFOREIGN KEY (\"sourceAssetId\", \"chatId\")\nREFERENCES \"public\".\"Asset\" (\"id\", \"chatId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Message_sourceAssetId_chatId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "Message_sourceAssetId_chatId_fkey",
+          "public",
+          "\"public\".\"Message\"",
+          "f",
+          "[\"sourceAssetId\",\"chatId\"]",
+          "\"public\".\"Asset\"",
+          "[\"id\",\"chatId\"]",
+          "a",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.MonthlyUsage.MonthlyUsage_userId_fkey",
+    "label": "Add foreign key \"MonthlyUsage_userId_fkey\" on \"MonthlyUsage\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "MonthlyUsage_userId_fkey",
+        "table": "MonthlyUsage"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"MonthlyUsage_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "MonthlyUsage_userId_fkey",
+          "public",
+          "\"public\".\"MonthlyUsage\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"MonthlyUsage_userId_fkey\" on \"MonthlyUsage\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"MonthlyUsage_userId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"MonthlyUsage\"\nADD CONSTRAINT \"MonthlyUsage_userId_fkey\"\nFOREIGN KEY (\"userId\")\nREFERENCES \"public\".\"User\" (\"id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"MonthlyUsage_userId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "MonthlyUsage_userId_fkey",
+          "public",
+          "\"public\".\"MonthlyUsage\"",
+          "f",
+          "[\"userId\"]",
+          "\"public\".\"User\"",
+          "[\"id\"]",
+          "a",
+          "a"
+        ]
+      }
+    ]
+  }
+]

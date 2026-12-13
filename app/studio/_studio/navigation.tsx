@@ -49,7 +49,7 @@ export function ChatHistory({ chats, activeId, open, onNew, onSelect }: {
             {chats.map(chat => (
               <li className={styles.chatRow} key={chat.id} data-selected={chat.id === activeId}>
                 <NavItem className={styles.chatItem} aria-current={chat.id === activeId ? "true" : undefined} onClick={() => onSelect(chat.id)}>
-                  <span className={styles.chatImage}><Media src={chat.photo.src} alt="" kind="tile" /></span>
+                  <span className={styles.chatImage}>{chat.photo && <Media src={chat.photo.src} alt="" kind="tile" />}</span>
                   <span className={styles.chatInfo}><strong>{chat.title}</strong><small>{chat.time}</small></span>
                 </NavItem>
                 <IconButton label={`Chat management unavailable for ${chat.title}`} className={styles.chatMenu} disabled><Ellipsis aria-hidden /></IconButton>

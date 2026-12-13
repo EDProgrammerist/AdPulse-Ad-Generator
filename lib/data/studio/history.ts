@@ -1,0 +1,92 @@
+import "server-only";
+
+import type { Scalars } from "@prisma/orm-postgres/family-contract/types";
+import type { Models } from "@/prisma/contract.d";
+import { db } from "@/prisma/db";
+import type { Chat as StudioChat, Message as StudioMessage, ProductPhoto } from "./types";
+
+type AssetRow = Scalars<Models.public_Asset>;
+type GenerationRow = Scalars<Models.public_Generation>;
+
+const sidebarDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const messageTime = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
+
+function imagePath(id: string) {
+  return `/studio/assets/${id}`;
+}
+
+function productPhoto(asset: AssetRow): ProductPhoto {
+  return {
+    src: imagePath(asset.id),
+    name: `${asset.publicId.split("/").at(-1)}.${asset.format}`,
+    alt: "Uploaded product photo",
+  };
+}
+
+function generationMessages(jobs: GenerationRow[], results: ReadonlyMap<string | null, AssetRow>, photo: ProductPhoto) {
+  const groups = Object.groupBy(jobs, job => job.status);
+  return Object.values(groups).flatMap((group): StudioMessage[] => {
+    const [job] = group;
+    const brief = { prompt: job.providerInput, photo };
+    const message = { id: job.id, role: "assistant" as const, time: messageTime.format(job.createdAt), text: "" };
+    const base = { id: job.id, brief };
+    if (job.status !== "succeeded") {
+      return [{ ...message, text: job.error ?? "", generation: { ...base, status: job.status } }];
+    }
+
+    const variations = group.flatMap(attempt => {
+      const asset = results.get(attempt.id);
+      return asset ? [asset] : [];
+    }).map((asset, index) => {
+      const label = `Ad concept ${index + 1}`;
+      return { id: asset.id, src: imagePath(asset.id), label, alt: label };
+    });
+    return variations.length ? [{ ...message, generation: { ...base, status: "succeeded", variations } }] : [];
+  });
+}
+
+export async function readStudioChats(userId: string): Promise<StudioChat[]> {
+  const { Chat, Message, Asset, Generation } = db.orm.public;
+  const chats = await Chat.where({ userId }).orderBy([chat => chat.lastActivityAt.desc(), chat => chat.id.desc()]).all();
+  if (!chats.length) return [];
+
+  const [messages, assets, generations] = await Promise.all([
+    Message.where({ userId }).orderBy([message => message.createdAt.asc(), message => message.id.asc()]).all(),
+    Asset.where({ userId }).orderBy([asset => asset.createdAt.asc(), asset => asset.id.asc()]).all(),
+    Generation.where({ userId }).orderBy([job => job.createdAt.asc(), job => job.id.asc()]).all(),
+  ]);
+
+  const assetsByChat = Object.groupBy(assets, asset => asset.chatId);
+  const messagesByChat = Object.groupBy(messages, message => message.chatId);
+  const jobsByMessage = Object.groupBy(generations, job => job.messageId ?? "");
+  return chats.map(chat => {
+    const chatAssets = assetsByChat[chat.id] ?? [];
+    const photos = new Map(chatAssets.filter(asset => asset.kind === "upload").map(asset => [asset.id, productPhoto(asset)]));
+    const results = new Map(chatAssets.filter(asset => asset.kind === "result").map(asset => [asset.generationId, asset]));
+    const rows = messagesByChat[chat.id] ?? [];
+    const latestPhotoId = rows.findLast(message => message.photoAssetId)?.photoAssetId;
+    const photo = photos.get(latestPhotoId ?? "") ?? Array.from(photos.values()).at(-1);
+    const attachedReplies = new Set<string>();
+    const transcript = rows.flatMap((message, index): StudioMessage[] => {
+      if (attachedReplies.has(message.id)) return [];
+      const entry = { id: message.id, role: message.role, text: message.text ?? "", time: messageTime.format(message.createdAt) };
+      const sourcePhoto = photos.get(message.photoAssetId ?? "") ?? photo;
+      if (!sourcePhoto) return [entry];
+
+      const cards = generationMessages(jobsByMessage[message.id] ?? [], results, sourcePhoto);
+      const reply = rows[index + 1];
+      const result = cards.find(card => card.generation?.status === "succeeded");
+      if (result && reply?.role === "assistant") {
+        attachedReplies.add(reply.id);
+        return [entry, ...cards.map(card => card === result ? { ...card, text: reply.text ?? "" } : card)];
+      }
+      return [entry, ...cards];
+    });
+    return { id: chat.id, title: chat.title, time: sidebarDate.format(chat.lastActivityAt), photo,
+      selectedAssetId: chat.selectedAssetId ?? undefined, messages: transcript };
+  });
+}
+
+export function readStudioAsset(userId: string, id: string) {
+  return db.orm.public.Asset.where({ userId, id }).select("id", "publicId", "format").first();
+}

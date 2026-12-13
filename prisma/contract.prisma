@@ -1,0 +1,169 @@
+// use prisma-8
+
+enum MessageRole {
+  @@type("pg/text@1")
+  user = "user"
+  assistant = "assistant"
+}
+
+enum MessageAction {
+  @@type("pg/text@1")
+  generate = "generate"
+  edit = "edit"
+  background = "background"
+  remove = "remove"
+}
+
+enum AssetKind {
+  @@type("pg/text@1")
+  upload = "upload"
+  result = "result"
+}
+
+enum GenerationAction {
+  @@type("pg/text@1")
+  generate = "generate"
+  edit = "edit"
+  background = "background"
+  remove = "remove"
+  fill = "fill"
+}
+
+enum GenerationStatus {
+  @@type("pg/text@1")
+  queued = "queued"
+  running = "running"
+  succeeded = "succeeded"
+  failed = "failed"
+}
+
+enum CreditKind {
+  @@type("pg/text@1")
+  charge = "charge"
+  refund = "refund"
+}
+
+model User {
+  id String @id
+}
+
+model Chat {
+  id             Uuid @id
+  userId         String
+  title          String
+  selectedAssetId Uuid?
+  createdAt      DateTime
+  lastActivityAt DateTime
+
+  user User @relation(fields: [userId], references: [id])
+  selectedAsset Asset? @relation(fields: [selectedAssetId, id], references: [id, chatId])
+
+  @@unique([id, userId])
+  @@index([userId, lastActivityAt, id])
+}
+
+model Message {
+  id             Uuid @id
+  chatId         Uuid
+  userId         String
+  role           MessageRole
+  action         MessageAction?
+  text           String?
+  photoAssetId   Uuid?
+  sourceAssetId  Uuid?
+  idempotencyKey String?
+  createdAt      DateTime
+
+  chat Chat @relation(fields: [chatId, userId], references: [id, userId])
+  photoAsset Asset? @relation(fields: [photoAssetId, chatId], references: [id, chatId])
+  sourceAsset Asset? @relation(fields: [sourceAssetId, chatId], references: [id, chatId])
+
+  @@unique([id, chatId])
+  @@unique([userId, idempotencyKey])
+  @@index([chatId, createdAt, id])
+  @@check(expression: sql`(role = 'user' AND action IS NOT NULL AND "idempotencyKey" IS NOT NULL) OR (role = 'assistant' AND action IS NULL AND text IS NOT NULL AND text ~ '[^[:space:]]')`, name: "message_role_fields")
+  @@check(expression: sql`role <> 'user' OR text IS NULL OR (char_length(text) <= 500 AND text !~ '^[[:space:]]|[[:space:]]$')`, name: "message_prompt_limits")
+  @@check(expression: sql`action NOT IN ('generate', 'edit') OR (text IS NOT NULL AND text ~ '[^[:space:]]')`, name: "message_prompt_required")
+  @@check(expression: sql`(action <> 'generate' OR "photoAssetId" IS NOT NULL) AND (action NOT IN ('edit', 'background', 'remove') OR "sourceAssetId" IS NOT NULL)`, name: "message_input_required")
+}
+
+model Asset {
+  id                Uuid @id
+  chatId            Uuid
+  userId            String
+  kind              AssetKind
+  parentId          Uuid?
+  generationId     Uuid? @unique
+  cloudinaryAssetId String @unique
+  publicId          String @unique
+  width             Int
+  height            Int
+  bytes             Int
+  format            String
+  headline          String?
+  createdAt         DateTime
+
+  chat Chat @relation(fields: [chatId, userId], references: [id, userId])
+  parent Asset? @relation(fields: [parentId, chatId], references: [id, chatId])
+  generation Generation? @relation(fields: [generationId, chatId], references: [id, chatId])
+
+  @@unique([id, chatId])
+  @@check(expression: sql`width > 0 AND height > 0 AND bytes > 0`, name: "asset_positive_dimensions_and_size")
+  @@check(expression: sql`(kind = 'upload' AND "parentId" IS NULL AND "generationId" IS NULL AND headline IS NULL AND bytes <= 10485760 AND format IN ('jpg', 'jpeg', 'png', 'webp')) OR (kind = 'result' AND "parentId" IS NOT NULL AND "generationId" IS NOT NULL AND "publicId" = 'generations/' || "generationId"::text)`, name: "asset_kind_fields")
+}
+
+model Generation {
+  id             Uuid @id
+  chatId         Uuid
+  userId         String
+  messageId      Uuid?
+  action         GenerationAction
+  sourceAssetId  Uuid
+  providerInput  String
+  status         GenerationStatus
+  idempotencyKey String
+  providerTaskId String?
+  error          String?
+  createdAt      DateTime
+  startedAt      DateTime?
+  finishedAt     DateTime?
+
+  chat Chat @relation(fields: [chatId, userId], references: [id, userId])
+  message Message? @relation(fields: [messageId, chatId], references: [id, chatId])
+  sourceAsset Asset @relation(fields: [sourceAssetId, chatId], references: [id, chatId])
+
+  @@unique([id, chatId])
+  @@unique([userId, idempotencyKey])
+  @@index([messageId])
+  @@index([createdAt, id], where: sql`status IN ('queued', 'running')`, name: "generation_active_by_time")
+  @@index([sourceAssetId, action], unique: true, where: sql`action = 'fill' AND status IN ('queued', 'running', 'succeeded')`, name: "generation_fill_once")
+  @@check(expression: sql`(status = 'queued' AND "startedAt" IS NULL AND "finishedAt" IS NULL) OR (status = 'running' AND "startedAt" IS NOT NULL AND "finishedAt" IS NULL) OR (status IN ('succeeded', 'failed') AND "startedAt" IS NOT NULL AND "finishedAt" IS NOT NULL)`, name: "generation_status_times")
+}
+
+model CreditEntry {
+  id           Uuid @id
+  userId       String
+  month        Date
+  generationId Uuid
+  kind         CreditKind
+  amount       Int
+  createdAt    DateTime
+
+  usage MonthlyUsage @relation(fields: [userId, month], references: [userId, month])
+
+  @@unique([generationId, kind])
+  @@index([userId, month])
+  @@check(expression: sql`amount > 0`, name: "credit_entry_positive_amount")
+}
+
+model MonthlyUsage {
+  userId String
+  month  Date
+  used   Int
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@id([userId, month])
+  @@check(expression: sql`used >= 0`, name: "monthly_usage_nonnegative")
+  @@check(expression: sql`EXTRACT(DAY FROM month) = 1`, name: "monthly_usage_first_day")
+}
