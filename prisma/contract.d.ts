@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'491744a68a7eebab84066704f0a42631482d6838786c5113b9978eae8ebcc409'>;
+  StorageHashBase<'efcc942bcd40dcd5f6eb0a05664bdd6948839b2bf0df5c2904d4b3b712453d1f'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'acce1918cc027c4643d54a338c3244818bcb05a68c5bf3bee655dc1ed12e8310'>;
@@ -408,6 +408,7 @@ export namespace Models {
     id: FieldOutputTypes['public']['CreditEntry']['id'];
     kind: FieldOutputTypes['public']['CreditEntry']['kind'];
     month: FieldOutputTypes['public']['CreditEntry']['month'];
+    payerId: FieldOutputTypes['public']['CreditEntry']['payerId'];
     userId: FieldOutputTypes['public']['CreditEntry']['userId'];
     usage: public_MonthlyUsage;
     readonly [RelationKeys]?: 'usage';
@@ -450,10 +451,9 @@ export namespace Models {
   };
   export type public_MonthlyUsage = {
     month: FieldOutputTypes['public']['MonthlyUsage']['month'];
+    payerId: FieldOutputTypes['public']['MonthlyUsage']['payerId'];
     used: FieldOutputTypes['public']['MonthlyUsage']['used'];
-    userId: FieldOutputTypes['public']['MonthlyUsage']['userId'];
-    user: public_User;
-    readonly [RelationKeys]?: 'user';
+    readonly [RelationKeys]?: never;
   };
   export type public_User = {
     id: FieldOutputTypes['public']['User']['id'];
@@ -786,6 +786,12 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly many: false;
                 };
+                readonly payerId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
                 readonly userId: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
@@ -797,9 +803,9 @@ type ContractBase = Omit<
               uniques: readonly [{ readonly columns: readonly ['generationId', 'kind'] }];
               indexes: readonly [
                 {
-                  readonly name: 'CreditEntry_userId_month_idx_3048d3ae';
-                  readonly prefix: 'CreditEntry_userId_month_idx';
-                  readonly columns: readonly ['userId', 'month'];
+                  readonly name: 'CreditEntry_payerId_month_idx_dbfc57ab';
+                  readonly prefix: 'CreditEntry_payerId_month_idx';
+                  readonly columns: readonly ['payerId', 'month'];
                   readonly unique: false;
                 },
               ];
@@ -808,12 +814,12 @@ type ContractBase = Omit<
                   readonly source: {
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'CreditEntry';
-                    readonly columns: readonly ['userId', 'month'];
+                    readonly columns: readonly ['payerId', 'month'];
                   };
                   readonly target: {
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'MonthlyUsage';
-                    readonly columns: readonly ['userId', 'month'];
+                    readonly columns: readonly ['payerId', 'month'];
                   };
                 },
               ];
@@ -1134,43 +1140,23 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly many: false;
                 };
+                readonly payerId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
                 readonly used: {
                   readonly dataType: 'pg/int4';
                   readonly codecId: 'pg/int4@1';
                   readonly nullable: false;
                   readonly many: false;
                 };
-                readonly userId: {
-                  readonly dataType: 'pg/text';
-                  readonly codecId: 'pg/text@1';
-                  readonly nullable: false;
-                  readonly many: false;
-                };
               };
-              primaryKey: { readonly columns: readonly ['userId', 'month'] };
+              primaryKey: { readonly columns: readonly ['payerId', 'month'] };
               uniques: readonly [];
-              indexes: readonly [
-                {
-                  readonly name: 'MonthlyUsage_userId_idx_a489d58a';
-                  readonly prefix: 'MonthlyUsage_userId_idx';
-                  readonly columns: readonly ['userId'];
-                  readonly unique: false;
-                },
-              ];
-              foreignKeys: readonly [
-                {
-                  readonly source: {
-                    readonly namespaceId: 'public' & NamespaceId;
-                    readonly tableName: 'MonthlyUsage';
-                    readonly columns: readonly ['userId'];
-                  };
-                  readonly target: {
-                    readonly namespaceId: 'public' & NamespaceId;
-                    readonly tableName: 'User';
-                    readonly columns: readonly ['id'];
-                  };
-                },
-              ];
+              indexes: readonly [];
+              foreignKeys: readonly [];
             };
             readonly User: {
               columns: {
@@ -1469,6 +1455,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/date-string@1' };
               };
+              readonly payerId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly userId: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -1483,8 +1473,8 @@ type ContractBase = Omit<
                 readonly cardinality: 'N:1';
                 readonly nullable: false;
                 readonly on: {
-                  readonly localFields: readonly ['userId', 'month'];
-                  readonly targetFields: readonly ['userId', 'month'];
+                  readonly localFields: readonly ['payerId', 'month'];
+                  readonly targetFields: readonly ['payerId', 'month'];
                 };
               };
             };
@@ -1498,6 +1488,7 @@ type ContractBase = Omit<
                 readonly id: { readonly column: 'id' };
                 readonly kind: { readonly column: 'kind' };
                 readonly month: { readonly column: 'month' };
+                readonly payerId: { readonly column: 'payerId' };
                 readonly userId: { readonly column: 'userId' };
               };
             };
@@ -1734,33 +1725,23 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/date-string@1' };
               };
+              readonly payerId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly used: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
-              readonly userId: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
-              };
             };
-            readonly relations: {
-              readonly user: {
-                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
-                readonly cardinality: 'N:1';
-                readonly nullable: false;
-                readonly on: {
-                  readonly localFields: readonly ['userId'];
-                  readonly targetFields: readonly ['id'];
-                };
-              };
-            };
+            readonly relations: Record<string, never>;
             readonly storage: {
               readonly table: 'MonthlyUsage';
               readonly namespaceId: 'public';
               readonly fields: {
                 readonly month: { readonly column: 'month' };
+                readonly payerId: { readonly column: 'payerId' };
                 readonly used: { readonly column: 'used' };
-                readonly userId: { readonly column: 'userId' };
               };
             };
           };

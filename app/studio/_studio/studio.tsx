@@ -6,14 +6,16 @@ import { Button } from "@/components/ui/controls";
 import type { Chat } from "@/lib/data/studio/types";
 import type { EditAction } from "@/lib/actions/ad-edits";
 import { studioContextHeader, studioContextKey } from "@/lib/studio/scope";
+import type { StudioUsage } from "@/lib/studio/usage";
 import { Conversation } from "./conversation";
 import { ChatHistory, StudioHeader } from "./navigation";
 import { Preview } from "./results";
 import type { StudioFetch } from "./requests";
 import { useStudio } from "./use-studio";
+import { useStudioUsage } from "./use-studio-usage";
 import styles from "./studio.module.css";
 
-export function Studio({ chats, context, inTeam }: { chats: readonly Chat[]; context: string; inTeam: boolean }) {
+export function Studio({ chats, context, inTeam, usage }: { chats: readonly Chat[]; context: string; inTeam: boolean; usage: StudioUsage | null }) {
   const { getToken, isLoaded, userId, orgId } = useAuth();
   const studioFetch: StudioFetch = useCallback(async (path, init) => {
     const token = await getToken();
@@ -30,16 +32,18 @@ export function Studio({ chats, context, inTeam }: { chats: readonly Chat[]; con
       <Button variant="secondary" type="button" onClick={() => window.location.reload()}>Reload Studio</Button>
     </div>;
   }
-  return <StudioWorkspace chats={chats} context={context} inTeam={inTeam} studioFetch={studioFetch} />;
+  return <StudioWorkspace chats={chats} context={context} inTeam={inTeam} initialUsage={usage} studioFetch={studioFetch} />;
 }
 
-function StudioWorkspace({ chats, context, inTeam, studioFetch }: {
+function StudioWorkspace({ chats, context, inTeam, initialUsage, studioFetch }: {
   chats: readonly Chat[];
   context: string;
   inTeam: boolean;
+  initialUsage: StudioUsage | null;
   studioFetch: StudioFetch;
 }) {
-  const studio = useStudio(chats, context, inTeam, studioFetch);
+  const { usage, refreshUsage } = useStudioUsage(initialUsage, studioFetch);
+  const studio = useStudio(chats, context, inTeam, studioFetch, usage, refreshUsage);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [resizeChat, setResizeChat] = useState<string>();
   const historyButton = useRef<HTMLButtonElement>(null);
@@ -88,19 +92,22 @@ function StudioWorkspace({ chats, context, inTeam, studioFetch }: {
         closeHistory();
       }
     }}>
-      <StudioHeader historyOpen={historyOpen} historyButton={historyButton} toggleHistory={() => setHistoryOpen(!historyOpen)} />
+      <StudioHeader historyOpen={historyOpen} historyButton={historyButton} toggleHistory={() => setHistoryOpen(!historyOpen)}
+        usage={usage} refreshUsage={refreshUsage} />
       <main className={styles.layout} aria-label="AdPulse Studio">
         <ChatHistory chats={studio.chats} activeId={studio.chatId} open={historyOpen}
           onNew={newChat} onSelect={selectChat} />
         <Conversation messages={studio.messages} context={context} selectedId={studio.selected?.id} selectedLabel={studio.selected?.label} action={studio.action}
           prompt={studio.draft.prompt} photo={studio.photo}
           error={studio.draft.error} uploading={studio.draft.uploading} saving={studio.draft.saving} pollErrors={studio.pollErrors}
-          canSubmit={studio.canSubmit} resizing={resizing} promptRef={prompt}
+          canSubmit={studio.canSubmit} resizing={resizing} promptRef={prompt} generationBlocked={studio.generationBlocked}
+          variationCount={studio.variationCount} onVariationCount={usage?.variationsPerRequest === 4 ? studio.setVariationCount : undefined}
           onPhoto={studio.choosePhoto} onCancelUpload={studio.cancelUpload} onRemove={studio.removePhoto} onPrompt={studio.setPrompt}
           onSubmit={studio.submit} onSelect={studio.selectVariation} onRetry={studio.retry}
           onAction={selectAction} onResize={toggleResize} onNew={newChat} />
         <Preview key={studio.selected?.id ?? studio.chatId} selected={studio.selected} versions={studio.versions} selectionError={studio.selectionError}
           generationStatus={studio.previewStatus} ratio={studio.ratio} resizing={resizing} studioFetch={studioFetch}
+          canSpendGeneration={Boolean(usage && usage.remaining > 0)} refreshUsage={refreshUsage}
           onSelect={studio.selectVariation} onEdit={() => selectAction("edit")}
           onResize={toggleResize} onRatio={studio.resize} ratioPicker={ratioPicker} />
       </main>

@@ -37,7 +37,13 @@
 
 .navigation svg { inline-size: var(--size-26); block-size: var(--size-26); }
 .navigation a:hover { text-decoration: underline; text-underline-offset: var(--size-4); }
-.header a:focus-visible, .pricingLink:focus-visible {
+.navigation a[aria-current="page"] {
+  padding-inline: var(--size-24);
+  border-radius: var(--radius-pill);
+  background: var(--color-black);
+  color: var(--color-white);
+}
+.header a:focus-visible {
   outline: var(--size-2) solid var(--color-ink);
   outline-offset: var(--size-4);
   border-radius: var(--radius-tile);
@@ -108,13 +114,13 @@
 .clerkMain { gap: var(--size-20); }
 .clerkHeader { align-items: flex-start; gap: var(--size-12); text-align: start; }
 
-.clerkTitle, .title {
+.clerkTitle {
   font: var(--weight-bold) clamp(var(--size-36), 4.6vw, var(--size-64))/1.08 var(--font-angular);
   letter-spacing: var(--tracking-tight);
   text-wrap: balance;
 }
 
-.clerkSubtitle, .intro {
+.clerkSubtitle {
   font: var(--weight-regular) clamp(var(--size-16), 1.55vw, var(--size-22))/1.4 var(--font-ui);
 }
 
@@ -165,29 +171,6 @@
   white-space: nowrap;
 }
 
-.content {
-  max-inline-size: var(--size-1024);
-  margin: var(--size-64) auto 0;
-  display: grid;
-  gap: var(--size-24);
-}
-
-.plans {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--size-16);
-}
-
-.plans section { min-block-size: 0; }
-.plans ul { display: grid; gap: var(--size-8); }
-.pricingLink {
-  justify-self: start;
-  padding: var(--size-12) var(--size-24);
-  background: var(--surface-action);
-  border-radius: var(--radius-pill);
-  font-weight: var(--weight-semibold);
-}
-
 @media (width < 64rem) {
   .clerkSocialGrid { grid-template-columns: minmax(0, 1fr); }
 }
@@ -203,6 +186,10 @@
   .brand > span { font-size: var(--size-24); gap: var(--size-8); }
   .navigation { gap: var(--size-12); }
   .navigation a { gap: var(--size-4); font-size: var(--size-12); }
+  .navigation a[aria-current="page"] { padding-inline: var(--size-12); }
+  .header:has([aria-current="page"]) .navigation { gap: var(--size-8); }
+  .header:has([aria-current="page"]) .brand i { inline-size: var(--size-16); block-size: var(--size-24); }
+  .header:has([aria-current="page"]) .brand i:first-child { inline-size: var(--size-12); block-size: var(--size-12); }
   .navigation svg { inline-size: var(--size-16); block-size: var(--size-16); }
   .layout, .layout[data-artwork-first="true"] {
     grid-template-columns: minmax(0, 1fr);
@@ -218,8 +205,6 @@
   }
   .photoPanel { padding: var(--size-12); }
   .formPanel > [data-tone="mint"] { font-size: var(--size-14); min-block-size: var(--size-32); }
-  .plans { grid-template-columns: minmax(0, 1fr); }
-  .content { margin-block-start: var(--size-40); }
 }
 
 @media (width < 23rem) {

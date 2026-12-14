@@ -2,10 +2,10 @@ import { z } from "zod";
 import { requireStudioScope } from "@/lib/auth";
 import { GenerationLimitError } from "@/lib/data/studio/generations";
 import { fillSnapshot, readFillJob, readPreviewSource, reserveFill, saveHeadline } from "@/lib/data/studio/preview";
-import { generationLimit } from "@/lib/entitlements";
+import { readStudioAccess } from "@/lib/entitlements";
 import { scheduleGenerationRecovery, scheduleQueuedGenerations } from "@/lib/jobs/schedule";
 import { fillRequest, headlineChange, isLandscape, maxHeadlineLength } from "@/lib/studio/preview";
-import { readStudioPayload, studioResponse } from "@/lib/studio/request";
+import { readStudioPayload, studioGenerationLimit, studioResponse, unavailableStudioBilling } from "@/lib/studio/request";
 import { studioContextHeader, studioContextKey, type StudioScope } from "@/lib/studio/scope";
 
 type PreviewRoute = { params: Promise<{ assetId: string }> };
@@ -19,7 +19,9 @@ export async function GET(request: Request, route: PreviewRoute) {
   const scope = await requireStudioScope();
   const id = await previewId(request, route, scope);
   if (!id) return studioResponse(null, 404);
-  const source = await readPreviewSource(scope, id);
+  const access = await readStudioAccess(scope);
+  if (!access) return unavailableStudioBilling();
+  const source = await readPreviewSource(access.scope, id);
   if (!source) return studioResponse(null, 404);
   const job = await readFillJob(source.chat.id, id);
   if (job) scheduleGenerationRecovery([job]);
@@ -33,9 +35,11 @@ export async function PATCH(request: Request, route: PreviewRoute) {
   if (!id) return studioResponse(null, 404);
   const change = headlineChange.safeParse(await readStudioPayload(request));
   if (!change.success) return studioResponse({ error: `Enter a headline of up to ${maxHeadlineLength} characters on one line.` }, 400);
+  const access = await readStudioAccess(scope);
+  if (!access) return unavailableStudioBilling();
   const headline = change.data.headline || null;
   try {
-    if (!await saveHeadline(scope, id, headline)) return studioResponse(null, 404);
+    if (!await saveHeadline(access.scope, id, headline)) return studioResponse(null, 404);
     return studioResponse({ headline }, 200);
   } catch (error) {
     console.error("Studio headline save failed", { errorType: error instanceof Error ? error.name : "unknown" });
@@ -49,14 +53,16 @@ export async function POST(request: Request, route: PreviewRoute) {
   if (!id) return studioResponse(null, 404);
   const submission = fillRequest.safeParse(await readStudioPayload(request));
   if (!submission.success) return studioResponse({ error: "Select an ad and try extending it again." }, 400);
+  const access = await readStudioAccess(scope);
+  if (!access) return unavailableStudioBilling();
   try {
-    const result = await reserveFill(scope, id, submission.data, await generationLimit());
+    const result = await reserveFill(access.scope, id, submission.data, access.monthlyGenerations);
     if (result.status === "missing") return studioResponse(null, 404);
     if (result.status === "conflict") return studioResponse({ error: "The landscape request changed. Refresh the preview." }, 409);
     if (result.job) scheduleQueuedGenerations([result.job]);
     return studioResponse(fillSnapshot(result.job, result.job === null), 200);
   } catch (error) {
-    if (error instanceof GenerationLimitError) return studioResponse({ error: "You’ve reached your monthly generation limit." }, 429);
+    if (error instanceof GenerationLimitError) return studioGenerationLimit(access.generationBlocked);
     console.error("Studio landscape request failed", { errorType: error instanceof Error ? error.name : "unknown" });
     return studioResponse({ error: "Couldn’t request the landscape image. Try again." }, 500);
   }

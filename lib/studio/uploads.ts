@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { studioVariations } from "./variations";
+import { studioVariations, variationCount } from "./variations";
 
 export const maxPhotoBytes = 10 * 1024 * 1024;
 export const maxPromptLength = 500;
@@ -19,6 +19,7 @@ export const studioSubmission = z.strictObject({
   requestId: z.uuid(),
   chatId: z.uuid().optional(),
   prompt: z.string().trim().min(1).max(maxPromptLength),
+  variationCount: variationCount.optional(),
   photo: z.strictObject({ kind: z.enum(["upload", "saved"]), id: z.uuid() }),
 });
 

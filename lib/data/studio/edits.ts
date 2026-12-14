@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { editDetails, type EditAction, type EditStatus, type EditSubmission } from "@/lib/actions/ad-edits";
-import type { StudioScope } from "@/lib/studio/scope";
+import { studioPayerId, type StudioScope } from "@/lib/studio/scope";
 import { db } from "@/prisma/db";
 import { attemptSnapshot, editAttemptKey, queueGenerationAttempts, readEditAttempt,
   type GenerationRow, type Transaction } from "./generations";
@@ -37,7 +37,7 @@ export function saveEdit(scope: StudioScope, submission: EditSubmission, limit: 
       text: prompt, idempotencyKey: `edit:${requestId}`, createdAt: now });
     await Chat.where({ ...chatScope(scope), id: chatId }).update({ lastActivityAt: now });
     await Chat.where({ ...chatScope(scope), id: chatId, selectedAssetId: null }).updateAndCount({ selectedAssetId: sourceAssetId });
-    await queueGenerationAttempts(tx, { userId, chatId, messageId: id, sourceAssetId, action,
+    await queueGenerationAttempts(tx, { userId, payerId: studioPayerId(scope), chatId, messageId: id, sourceAssetId, action,
       providerInput: `Edit reference image [1]. ${editDetails[action].instruction}\n\n${prompt}` }, now, limit, [editAttemptKey(id, 1)]);
     return { status: "saved", messageId: id, createdAt: now } as const;
   });
@@ -82,7 +82,7 @@ export async function retryEdit(scope: StudioScope, job: GenerationRow, limit: n
     if (await Generation.where({ chatId, idempotencyKey }).first()) return { status: "saved", messageId } as const;
     if (await hasActiveEdit(tx, chatId, sourceAssetId, action)) return { status: "active" } as const;
     await User.upsert({ create: { id: userId }, update: { id: userId } });
-    await queueGenerationAttempts(tx, { userId, chatId, messageId, sourceAssetId, action, providerInput },
+    await queueGenerationAttempts(tx, { userId, payerId: studioPayerId(scope), chatId, messageId, sourceAssetId, action, providerInput },
       new Date(), limit, [idempotencyKey]);
     return { status: "saved", messageId } as const;
   });

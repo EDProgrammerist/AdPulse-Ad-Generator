@@ -533,6 +533,13 @@
                   "kind": "scalar"
                 }
               },
+              "payerId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "userId": {
                 "nullable": false,
                 "type": {
@@ -547,11 +554,11 @@
                 "nullable": false,
                 "on": {
                   "localFields": [
-                    "userId",
+                    "payerId",
                     "month"
                   ],
                   "targetFields": [
-                    "userId",
+                    "payerId",
                     "month"
                   ]
                 },
@@ -580,6 +587,9 @@
                 },
                 "month": {
                   "column": "month"
+                },
+                "payerId": {
+                  "column": "payerId"
                 },
                 "userId": {
                   "column": "userId"
@@ -1002,49 +1012,32 @@
                   "kind": "scalar"
                 }
               },
+              "payerId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "used": {
                 "nullable": false,
                 "type": {
                   "codecId": "pg/int4@1",
                   "kind": "scalar"
                 }
-              },
-              "userId": {
-                "nullable": false,
-                "type": {
-                  "codecId": "pg/text@1",
-                  "kind": "scalar"
-                }
               }
             },
-            "relations": {
-              "user": {
-                "cardinality": "N:1",
-                "nullable": false,
-                "on": {
-                  "localFields": [
-                    "userId"
-                  ],
-                  "targetFields": [
-                    "id"
-                  ]
-                },
-                "to": {
-                  "model": "User",
-                  "namespace": "public"
-                }
-              }
-            },
+            "relations": {},
             "storage": {
               "fields": {
                 "month": {
                   "column": "month"
                 },
+                "payerId": {
+                  "column": "payerId"
+                },
                 "used": {
                   "column": "used"
-                },
-                "userId": {
-                  "column": "userId"
                 }
               },
               "namespaceId": "public",
@@ -1492,6 +1485,11 @@
                   "dataType": "pg/date",
                   "nullable": false
                 },
+                "payerId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
                 "userId": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
@@ -1501,11 +1499,11 @@
               "foreignKeys": [
                 {
                   "index": {
-                    "name": "CreditEntry_userId_month_idx_3048d3ae"
+                    "name": "CreditEntry_payerId_month_idx_dbfc57ab"
                   },
                   "source": {
                     "columns": [
-                      "userId",
+                      "payerId",
                       "month"
                     ],
                     "namespaceId": "public",
@@ -1513,7 +1511,7 @@
                   },
                   "target": {
                     "columns": [
-                      "userId",
+                      "payerId",
                       "month"
                     ],
                     "namespaceId": "public",
@@ -1524,11 +1522,11 @@
               "indexes": [
                 {
                   "columns": [
-                    "userId",
+                    "payerId",
                     "month"
                   ],
-                  "name": "CreditEntry_userId_month_idx_3048d3ae",
-                  "prefix": "CreditEntry_userId_month_idx",
+                  "name": "CreditEntry_payerId_month_idx_dbfc57ab",
+                  "prefix": "CreditEntry_payerId_month_idx",
                   "unique": false
                 }
               ],
@@ -2036,51 +2034,22 @@
                   "dataType": "pg/date",
                   "nullable": false
                 },
+                "payerId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
                 "used": {
                   "codecId": "pg/int4@1",
                   "dataType": "pg/int4",
                   "nullable": false
-                },
-                "userId": {
-                  "codecId": "pg/text@1",
-                  "dataType": "pg/text",
-                  "nullable": false
                 }
               },
-              "foreignKeys": [
-                {
-                  "index": {
-                    "name": "MonthlyUsage_userId_idx_a489d58a"
-                  },
-                  "source": {
-                    "columns": [
-                      "userId"
-                    ],
-                    "namespaceId": "public",
-                    "tableName": "MonthlyUsage"
-                  },
-                  "target": {
-                    "columns": [
-                      "id"
-                    ],
-                    "namespaceId": "public",
-                    "tableName": "User"
-                  }
-                }
-              ],
-              "indexes": [
-                {
-                  "columns": [
-                    "userId"
-                  ],
-                  "name": "MonthlyUsage_userId_idx_a489d58a",
-                  "prefix": "MonthlyUsage_userId_idx",
-                  "unique": false
-                }
-              ],
+              "foreignKeys": [],
+              "indexes": [],
               "primaryKey": {
                 "columns": [
-                  "userId",
+                  "payerId",
                   "month"
                 ]
               },
@@ -2160,7 +2129,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "491744a68a7eebab84066704f0a42631482d6838786c5113b9978eae8ebcc409"
+    "storageHash": "efcc942bcd40dcd5f6eb0a05664bdd6948839b2bf0df5c2904d4b3b712453d1f"
   },
   "requiredCapabilities": [
     "conn.interactiveTransactions",

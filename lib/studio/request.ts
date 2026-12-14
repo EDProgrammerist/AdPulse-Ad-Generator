@@ -12,3 +12,13 @@ export async function readStudioPayload(request: Request): Promise<unknown> {
 export function studioResponse(data: unknown, status: number) {
   return Response.json(data, { status, headers: { "Cache-Control": "private, no-store" } });
 }
+
+export function unavailableStudioBilling() {
+  return studioResponse({ error: "Couldn’t check your plan. Try again." }, 503);
+}
+
+export function studioGenerationLimit(generationBlocked: string | null) {
+  return generationBlocked
+    ? studioResponse({ error: generationBlocked }, 403)
+    : studioResponse({ error: "You don’t have enough generations left this month." }, 429);
+}

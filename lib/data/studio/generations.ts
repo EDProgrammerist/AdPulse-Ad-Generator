@@ -2,15 +2,15 @@ import { randomUUID } from "node:crypto";
 import type { Scalars } from "@prisma/orm-postgres/family-contract/types";
 import type { Models } from "@/prisma/contract.d";
 import { db } from "@/prisma/db";
-import type { StudioVariation, StudioVariations, VariationSlot } from "@/lib/studio/variations";
+import { studioVariations, type StudioVariation, type VariationSlot } from "@/lib/studio/variations";
 import { isEditAction } from "@/lib/actions/ad-edits";
-import type { StudioScope } from "@/lib/studio/scope";
+import { studioPayerId, type StudioScope } from "@/lib/studio/scope";
 import { lockStudioChat, readMessageChat, readOwnedChat } from "./scope";
 
 export type GenerationRow = Scalars<Models.public_Generation>;
 type AssetRow = Scalars<Models.public_Asset>;
 export type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
-type GenerationSource = Pick<GenerationRow, "userId" | "chatId" | "sourceAssetId" | "providerInput" | "messageId">;
+type GenerationSource = Pick<GenerationRow, "userId" | "chatId" | "sourceAssetId" | "providerInput" | "messageId"> & { payerId: string };
 
 export class GenerationLimitError extends Error {}
 
@@ -37,13 +37,13 @@ export function studioAttempt(job: GenerationRow) {
 }
 
 export function readAttempt(job: GenerationRow) {
-  const match = /^generate:([^:]+):([12]):([1-9]\d*)$/.exec(job.idempotencyKey);
+  const match = /^generate:([^:]+):([1-4]):([1-9]\d*)$/.exec(job.idempotencyKey);
   if (!match || job.action !== "generate" || job.messageId !== match[1]) return null;
-  const slot = match[2] === "1" ? 1 : 2;
+  const slot = Number(match[2]) as VariationSlot;
   return { slot, attempt: Number(match[3]), messageId: match[1] } as const;
 }
 
-export function variationSnapshot(jobs: GenerationRow[], assets: ReadonlyMap<string | null, Pick<AssetRow, "id">>): StudioVariations | undefined {
+export function variationSnapshot(jobs: GenerationRow[], assets: ReadonlyMap<string | null, Pick<AssetRow, "id">>) {
   const latest = new Map<VariationSlot, StudioVariation>();
   for (const job of jobs) {
     const identity = readAttempt(job);
@@ -51,9 +51,7 @@ export function variationSnapshot(jobs: GenerationRow[], assets: ReadonlyMap<str
     const snapshot = attemptSnapshot(job, identity.slot, identity.attempt, assets.get(job.id)?.id);
     if (snapshot) latest.set(identity.slot, snapshot);
   }
-  const first = latest.get(1);
-  const second = latest.get(2);
-  return first && second ? [first, second] : undefined;
+  return studioVariations.safeParse([...latest.values()].sort((first, second) => first.slot - second.slot)).data;
 }
 
 export function attemptSnapshot(job: GenerationRow, slot: VariationSlot, attempt: number, assetId: string | undefined): StudioVariation | undefined {
@@ -69,14 +67,18 @@ export async function queueVariations(tx: Transaction, source: GenerationSource 
     slots.map(slot => attemptKey(source.messageId, slot, attempt)));
 }
 
-export async function queueGenerationAttempts(tx: Transaction, source: GenerationSource & Pick<GenerationRow, "action">,
+export function usageMonth(date: Date) {
+  return `${date.toISOString().slice(0, 7)}-01`;
+}
+
+export async function queueGenerationAttempts(tx: Transaction, { payerId, ...source }: GenerationSource & Pick<GenerationRow, "action">,
   now: Date, limit: number, keys: readonly string[]) {
-  const month = `${now.toISOString().slice(0, 7)}-01`;
+  const month = usageMonth(now);
   const cost = keys.length;
   const reservation = await tx.execute(db.raw.sql`
-    INSERT INTO "MonthlyUsage" ("userId", "month", "used")
-    SELECT ${source.userId}, ${month}::date, ${cost}::int WHERE ${cost}::int <= ${limit}::int
-    ON CONFLICT ("userId", "month") DO UPDATE SET "used" = "MonthlyUsage"."used" + EXCLUDED."used"
+    INSERT INTO "MonthlyUsage" ("payerId", "month", "used")
+    SELECT ${payerId}, ${month}::date, ${cost}::int WHERE ${cost}::int <= ${limit}::int
+    ON CONFLICT ("payerId", "month") DO UPDATE SET "used" = "MonthlyUsage"."used" + EXCLUDED."used"
     WHERE "MonthlyUsage"."used" + EXCLUDED."used" <= ${limit}::int
   `.affectedCount().build());
   if (reservation.affectedRows !== 1) throw new GenerationLimitError();
@@ -87,8 +89,8 @@ export async function queueGenerationAttempts(tx: Transaction, source: Generatio
       idempotencyKey, providerTaskId: null,
       createdAt: now, startedAt: null, finishedAt: null });
     await tx.execute(db.raw.sql`
-      INSERT INTO "CreditEntry" ("id", "userId", "month", "generationId", "kind", "amount", "createdAt")
-      VALUES (${randomUUID()}::uuid, ${source.userId}, ${month}::date, ${id}::uuid, 'charge', 1, ${now.toISOString()}::timestamptz)
+      INSERT INTO "CreditEntry" ("id", "userId", "payerId", "month", "generationId", "kind", "amount", "createdAt")
+      VALUES (${randomUUID()}::uuid, ${source.userId}, ${payerId}, ${month}::date, ${id}::uuid, 'charge', 1, ${now.toISOString()}::timestamptz)
     `.affectedCount().build());
   }
 }
@@ -107,7 +109,7 @@ export async function retryVariation(scope: StudioScope, job: GenerationRow, lim
     const existing = await Generation.where({ chatId: job.chatId, idempotencyKey }).first();
     if (existing) return { status: "saved", messageId } as const;
     await User.upsert({ create: { id: userId }, update: { id: userId } });
-    await queueVariations(tx, { userId, messageId, chatId: job.chatId, sourceAssetId: job.sourceAssetId,
+    await queueVariations(tx, { userId, payerId: studioPayerId(scope), messageId, chatId: job.chatId, sourceAssetId: job.sourceAssetId,
       providerInput: job.providerInput }, new Date(), limit, [slot], attempt + 1);
     return { status: "saved", messageId } as const;
   });
@@ -171,13 +173,13 @@ export function failGeneration(userId: string, id: string, error: string) {
     if (!changed) return;
     const refunded = await tx.execute(db.raw.sql`
       WITH refund AS (
-        INSERT INTO "CreditEntry" ("id", "userId", "month", "generationId", "kind", "amount", "createdAt")
-        SELECT ${randomUUID()}::uuid, "userId", "month", "generationId", 'refund', "amount", ${now.toISOString()}::timestamptz
+        INSERT INTO "CreditEntry" ("id", "userId", "payerId", "month", "generationId", "kind", "amount", "createdAt")
+        SELECT ${randomUUID()}::uuid, "userId", "payerId", "month", "generationId", 'refund', "amount", ${now.toISOString()}::timestamptz
         FROM "CreditEntry" WHERE "userId" = ${userId} AND "generationId" = ${id}::uuid AND "kind" = 'charge'
-        RETURNING "userId", "month", "amount"
+        RETURNING "payerId", "month", "amount"
       )
       UPDATE "MonthlyUsage" AS usage SET "used" = usage."used" - refund."amount"
-      FROM refund WHERE usage."userId" = refund."userId" AND usage."month" = refund."month"
+      FROM refund WHERE usage."payerId" = refund."payerId" AND usage."month" = refund."month"
     `.affectedCount().build());
     if (refunded.affectedRows !== 1) throw new Error("Generation charge was not available to refund.");
   });

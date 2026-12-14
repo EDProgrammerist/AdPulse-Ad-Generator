@@ -17,11 +17,14 @@
   border-radius: var(--radius-shell);
 }
 
-.headerNav, .account {
+.headerNav, .account, .headerDetails, .usage {
   display: flex;
   align-items: center;
   gap: var(--size-12);
 }
+.headerDetails { justify-content: end; flex-wrap: wrap; }
+.usage { gap: var(--size-8); flex-wrap: wrap; }
+.usage svg { color: var(--color-brand); }
 .headerNav { gap: var(--size-40); }
 .headerNav > span {
   min-block-size: var(--size-44);
@@ -262,6 +265,8 @@
   .headerNav > span { min-inline-size: 0; }
   .headerNav a { font-size: var(--size-12); }
   .headerNav a svg { inline-size: var(--size-16); }
+  .headerDetails { display: contents; }
+  .usage { grid-row: 3; grid-column: 1 / -1; }
   .account { grid-row: 2; grid-column: 2; gap: var(--size-4); }
   .accountContext { max-inline-size: var(--size-92); }
   .chatsToggle.chatsToggle { grid-row: 1; grid-column: 2; justify-self: end; }

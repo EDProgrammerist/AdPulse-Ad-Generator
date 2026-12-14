@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { requireStudioScope } from "@/lib/auth";
 import { readStudioChats } from "@/lib/data/studio/history";
+import { readStudioUsage } from "@/lib/data/studio/usage";
+import { readStudioAccess } from "@/lib/entitlements";
 import { studioContextKey } from "@/lib/studio/scope";
 import { Studio } from "./_studio/studio";
 
@@ -16,7 +18,9 @@ async function ProtectedStudio() {
   const scope = await requireStudioScope();
   if (process.env.NODE_ENV !== "development") notFound();
 
-  const chats = await readStudioChats(scope);
+  const access = await readStudioAccess(scope);
+  const [chats, usage] = access ? await Promise.all([readStudioChats(access.scope), readStudioUsage(access)]) : [[], null] as const;
   const context = studioContextKey(scope);
-  return <Studio key={context} chats={chats} context={context} inTeam={scope.organizationId !== null} />;
+  return <Studio key={JSON.stringify([context, usage?.plan, usage?.fullChatHistory, usage?.hdDownloads])}
+    chats={chats} usage={usage} context={context} inTeam={scope.organizationId !== null} />;
 }

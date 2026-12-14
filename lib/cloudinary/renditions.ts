@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Ratio } from "@/lib/data/studio/types";
+import { standardExportEdge } from "@/lib/plans";
 import { previewSize, type Dimensions } from "@/lib/studio/preview";
 import { authenticatedImageUrl, authenticatedRenditionUrl, cloudinaryConfig, CloudinaryError, signCloudinaryParameters } from "./assets";
 
@@ -14,7 +15,11 @@ function escapeText(text: string) {
   return encodeURIComponent(encoded);
 }
 
-export function previewTransformation(image: SourceImage, ratio: Ratio, headline: string | null) {
+export function standardRendition({ width, height }: Dimensions) {
+  return Math.max(width, height) > standardExportEdge ? `c_limit,h_${standardExportEdge},w_${standardExportEdge}` : "";
+}
+
+export function previewTransformation(image: SourceImage, ratio: Ratio, headline: string | null, quality: "standard" | "hd") {
   const { width, height } = previewSize(image, ratio);
   const parts: string[] = [];
   if (width !== image.width || height !== image.height) {
@@ -27,6 +32,8 @@ export function previewTransformation(image: SourceImage, ratio: Ratio, headline
     parts.push(`b_black,c_fit,co_white,l_text:Arial_${size}_bold_center:${escapeText(headline)},w_${textWidth}`,
       `fl_layer_apply,fl_no_overflow,g_south,y_${inset}`);
   }
+  const resize = quality === "standard" ? standardRendition({ width, height }) : "";
+  if (resize) parts.push(resize);
   if (parts.length || image.format !== "png") parts.push("f_png");
   return parts.join("/");
 }

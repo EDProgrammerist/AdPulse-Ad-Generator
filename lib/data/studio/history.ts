@@ -8,7 +8,7 @@ import { studioContextKey, type StudioScope } from "@/lib/studio/scope";
 import { savedImagePath } from "@/lib/studio/uploads";
 import { readAttempt, variationSnapshot } from "./generations";
 import { editSnapshot } from "./edits";
-import { chatScope, readOwnedChat } from "./scope";
+import { listStudioChats, readOwnedChat } from "./scope";
 import type { Chat as StudioChat, Message as StudioMessage, ProductPhoto } from "./types";
 
 type AssetRow = Scalars<Models.public_Asset>;
@@ -51,8 +51,8 @@ function generationMessages(jobs: GenerationRow[], results: ReadonlyMap<string |
 export async function readStudioChats(scope: StudioScope): Promise<StudioChat[]> {
   const { userId, organizationId } = scope;
   const context = studioContextKey(scope);
-  const { Chat, Message, Asset, Generation } = db.orm.public;
-  const chats = await Chat.where(chatScope(scope)).orderBy([chat => chat.lastActivityAt.desc(), chat => chat.id.desc()]).all();
+  const { Message, Asset, Generation } = db.orm.public;
+  const chats = await listStudioChats(scope, db).all();
   if (!chats.length) return [];
 
   const chatIds = chats.map(chat => chat.id);
@@ -107,5 +107,5 @@ export async function readStudioAsset(scope: StudioScope, id: string) {
   const { Asset } = db.orm.public;
   const reference = await Asset.where({ id }).select("chatId").first();
   if (!reference || !await readOwnedChat(scope, reference.chatId)) return null;
-  return Asset.where({ id, chatId: reference.chatId }).select("id", "publicId", "format", "bytes").first();
+  return Asset.where({ id, chatId: reference.chatId }).select("id", "publicId", "format", "bytes", "kind", "width", "height").first();
 }

@@ -1,6 +1,6 @@
 import { db } from "@/prisma/db";
 import { fillSize, isLandscape, type FillRequest, type FillStatus } from "@/lib/studio/preview";
-import type { StudioScope } from "@/lib/studio/scope";
+import { studioPayerId, type StudioScope } from "@/lib/studio/scope";
 import { isUniqueViolation, queueGenerationAttempts, type GenerationRow } from "./generations";
 import { lockStudioChat, readOwnedChat } from "./scope";
 
@@ -64,7 +64,7 @@ export async function reserveFill(scope: StudioScope, id: string, { requestId, r
       if (!existing && retryId) return { status: "conflict" } as const;
 
       await User.upsert({ create: { id: scope.userId }, update: { id: scope.userId } });
-      await queueGenerationAttempts(tx, { userId: scope.userId, chatId: chat.id, sourceAssetId: id, action: "fill",
+      await queueGenerationAttempts(tx, { userId: scope.userId, payerId: studioPayerId(scope), chatId: chat.id, sourceAssetId: id, action: "fill",
         messageId: null, providerInput: JSON.stringify(fillSize(asset)) }, new Date(), limit, [idempotencyKey]);
       const job = await Generation.where({ chatId: chat.id, idempotencyKey }).firstOrThrow();
       return { status: "ready", job } as const;

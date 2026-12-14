@@ -4,9 +4,9 @@ import { randomUUID } from "node:crypto";
 import type { Scalars } from "@prisma/orm-postgres/family-contract/types";
 import type { Models } from "@/prisma/contract.d";
 import { db } from "@/prisma/db";
-import type { StudioScope } from "@/lib/studio/scope";
+import { studioPayerId, type StudioScope } from "@/lib/studio/scope";
 import type { StudioSubmission } from "@/lib/studio/uploads";
-import { variationSlots } from "@/lib/studio/variations";
+import { defaultVariationCount, variationSlots } from "@/lib/studio/variations";
 import { GenerationLimitError, isUniqueViolation, queueVariations, readOwnedVariations } from "./generations";
 import { messageTime, sidebarDate } from "./history";
 import { chatScope, readOwnedChat } from "./scope";
@@ -33,6 +33,7 @@ export async function readSavedBrief(scope: StudioScope, submission: StudioSubmi
     return { status: "conflict" } as const;
   }
   const generation = await readOwnedVariations(scope, message.id);
+  if (generation && generation.variations.length !== (submission.variationCount ?? defaultVariationCount)) return { status: "conflict" } as const;
   return {
     status: "saved",
     jobs: generation?.jobs ?? [],
@@ -57,7 +58,7 @@ export async function saveStudioBrief(scope: StudioScope, submission: StudioSubm
       if (replay) return "replay";
 
       const existingChat = submission.chatId
-        ? await Chat.where({ ...chatScope(scope), id: submission.chatId }).first()
+        ? await readOwnedChat(scope, submission.chatId, tx)
         : null;
       if (submission.chatId && !existingChat) return "missing";
       const existingPhoto = await Asset.where({ kind: "upload", cloudinaryAssetId: photo.cloudinaryAssetId }).select("id", "chatId").first();
@@ -83,8 +84,8 @@ export async function saveStudioBrief(scope: StudioScope, submission: StudioSubm
       const messageId = randomUUID();
       await Message.create({ id: messageId, userId, chatId, photoAssetId: photoId, sourceAssetId: null,
         role: "user", action: "generate", text: submission.prompt, idempotencyKey: submission.requestId, createdAt: now });
-      await queueVariations(tx, { userId, chatId, messageId, sourceAssetId: photoId, providerInput: submission.prompt },
-        now, limit, variationSlots, 1);
+      await queueVariations(tx, { userId, payerId: studioPayerId(scope), chatId, messageId, sourceAssetId: photoId, providerInput: submission.prompt },
+        now, limit, variationSlots.slice(0, submission.variationCount ?? defaultVariationCount), 1);
       return "created";
     });
     if (result === "missing") return { status: "missing" } as const;

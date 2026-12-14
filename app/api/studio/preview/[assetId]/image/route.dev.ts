@@ -4,8 +4,9 @@ import { CloudinaryError } from "@/lib/cloudinary/assets";
 import { imageHeaders } from "@/lib/cloudinary/delivery";
 import { fetchRendition, previewTransformation } from "@/lib/cloudinary/renditions";
 import { readFilledImage, readFillJob, readPreviewSource } from "@/lib/data/studio/preview";
+import { readStudioAccess } from "@/lib/entitlements";
 import { isLandscape, previewFilename, previewRatio } from "@/lib/studio/preview";
-import { studioResponse } from "@/lib/studio/request";
+import { studioResponse, unavailableStudioBilling } from "@/lib/studio/request";
 import { studioContextHeader, studioContextKey } from "@/lib/studio/scope";
 
 export async function GET(request: Request, { params }: { params: Promise<{ assetId: string }> }) {
@@ -16,7 +17,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ asse
   }
   const ratio = previewRatio.safeParse(new URL(request.url).searchParams.get("ratio"));
   if (!ratio.success) return studioResponse({ error: "Choose an available image ratio." }, 400);
-  const source = await readPreviewSource(scope, id.data);
+  const access = await readStudioAccess(scope);
+  if (!access) return unavailableStudioBilling();
+  const source = await readPreviewSource(access.scope, id.data);
   if (!source) return studioResponse(null, 404);
   let image = source.asset;
   if (ratio.data === "16:9" && !isLandscape(image)) {
@@ -28,7 +31,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ asse
   }
 
   try {
-    const transformation = previewTransformation(image, ratio.data, source.asset.headline);
+    const transformation = previewTransformation(image, ratio.data, source.asset.headline, access.hdDownloads ? "hd" : "standard");
     const png = await fetchRendition(image, transformation, "png");
     return new Response(png, { headers: { ...imageHeaders, "Content-Type": "image/png", "Content-Length": String(png.byteLength),
       "Content-Disposition": `attachment; filename="${previewFilename(source.chat.title, ratio.data)}"` } });

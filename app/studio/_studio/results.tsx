@@ -83,7 +83,7 @@ export function VariationTile({ variation, label: actionLabel, selectedId, conte
 }
 
 export function Preview({ selected, versions, generationStatus, ratio, resizing,
-  selectionError, onSelect, onEdit, onResize, onRatio, ratioPicker, studioFetch }: {
+  selectionError, onSelect, onEdit, onResize, onRatio, ratioPicker, studioFetch, canSpendGeneration, refreshUsage }: {
   selected?: Variation;
   versions: readonly StudioVersion[];
   generationStatus?: Generation["status"];
@@ -96,12 +96,16 @@ export function Preview({ selected, versions, generationStatus, ratio, resizing,
   onRatio: (ratio: Ratio) => void;
   ratioPicker: Ref<HTMLDivElement>;
   studioFetch: StudioFetch;
+  canSpendGeneration: boolean;
+  refreshUsage: () => void;
 }) {
-  const preview = usePreview(selected?.id, ratio, studioFetch);
+  const preview = usePreview(selected?.id, ratio, studioFetch, refreshUsage);
   const { details, image } = preview;
   const [headline, setHeadline] = useState<string>();
   const [savingHeadline, setSavingHeadline] = useState(false);
   const [headlineError, setHeadlineError] = useState("");
+  const [downloadError, setDownloadError] = useState("");
+  const [downloading, setDownloading] = useState(false);
   const headlineButton = useRef<HTMLButtonElement>(null);
   const status = generationStatus !== "succeeded" ? generationStatus : undefined;
   const aspectRatio = ratio === "Portrait" ? `${details?.width ?? 429} / ${details?.height ?? 580}` : ratio.replace(":", " / ");
@@ -137,12 +141,17 @@ export function Preview({ selected, versions, generationStatus, ratio, resizing,
     }
   }
 
-  function download() {
-    if (!image || savingHeadline) return;
-    const link = document.createElement("a");
-    link.href = image.url;
-    link.download = image.filename;
-    link.click();
+  async function download() {
+    if (!image || savingHeadline || downloading) return;
+    setDownloading(true);
+    setDownloadError("");
+    try {
+      await preview.download();
+    } catch (error) {
+      setDownloadError(error instanceof Error ? error.message : "Couldn’t download this image.");
+    } finally {
+      setDownloading(false);
+    }
   }
 
   return (
@@ -174,10 +183,11 @@ export function Preview({ selected, versions, generationStatus, ratio, resizing,
         </Button>
         <Button variant="secondary" shape="field" disabled={!selected} onClick={onResize}
           aria-expanded={resizing} aria-controls={resizing ? "studio-ratios" : undefined}><Crop aria-hidden /> RESIZE</Button>
-        <Button variant="action" shape="field" disabled={!image || savingHeadline} onClick={download}>
+        <Button variant="action" shape="field" disabled={!image || savingHeadline} busy={downloading} onClick={download}>
           <Download aria-hidden /> DOWNLOAD
         </Button>
       </div>
+      {downloadError && <p className={styles.error} role="alert">{downloadError}</p>}
 
       {headline !== undefined && <form id="studio-headline" className={styles.previewForm} onSubmit={submitHeadline}
         onKeyDown={event => {
@@ -205,7 +215,7 @@ export function Preview({ selected, versions, generationStatus, ratio, resizing,
       )}
       {landscapeFailed && <p className={styles.error} role="alert">{landscape.error}</p>}
       {canStartLandscape && <Button variant="secondary" shape="field" type="button" busy={preview.startingFill}
-        disabled={preview.startingFill} onClick={preview.startLandscape}>
+        disabled={preview.startingFill || !canSpendGeneration} onClick={preview.startLandscape}>
         {landscapeFailed ? "Retry 16:9" : "Extend to 16:9"} · 1 generation
       </Button>}
       {landscape && preview.fillError && <p className={styles.error} role="alert">{preview.fillError}</p>}

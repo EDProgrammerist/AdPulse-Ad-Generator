@@ -1,13 +1,13 @@
 # AdPulse data model
 
-AdPulse saves conversations, images, jobs, and credit history in Postgres. Clerk owns identity, team membership, and personal plans. Cloudinary owns the image files.
+AdPulse saves conversations, images, jobs, and credit history in Postgres. Clerk owns identity, team membership, subscriptions, and plan feature grants. Cloudinary owns the image files.
 
 ## 1 · What the app remembers
 
 | What | Where | Rule |
 |---|---|---|
 | Identity and sessions | Clerk | AdPulse creates a local `User` with the Clerk ID on the first saved action. |
-| Free or Pro membership and features | Clerk Billing | Read entitlements when accepting paid work. |
+| Active Personal or Team plan and features | Clerk Billing | Read the verified workspace's subscription for plan-sensitive requests. `lib/plans.ts` defines generation quotas. |
 | Conversations | `Chat` | Keep the creator, owning context, title, latest submission time, and selected image. |
 | Submitted prompts, paid actions, and substantive replies | `Message` | Read in order and show each sender in team chats. Derive progress text from job status. |
 | Uploaded photos, generated ads, and edited images | `Asset` and Cloudinary | Keep storage IDs, image metadata, and ancestry in Postgres. Keep pixels in Cloudinary. |
@@ -22,7 +22,6 @@ Derive preview and download URLs when needed. Square and 4:5 crops, download for
 ```mermaid
 erDiagram
   User ||--o{ Chat : creates
-  User ||--o{ MonthlyUsage : has
   Chat ||--o{ Message : contains
   Chat ||--o{ Asset : contains
   Chat ||--o{ Generation : contains
@@ -63,13 +62,14 @@ erDiagram
     uuid sourceAssetId FK
   }
   MonthlyUsage {
-    text userId PK, FK
+    text payerId PK
     date month PK
     int used
   }
   CreditEntry {
     uuid id PK
-    text userId FK
+    text userId
+    text payerId FK
     date month FK
     uuid generationId
     CreditKind kind
@@ -145,7 +145,7 @@ Create uploads with both `parentId` and `generationId` null. Create results with
 |---|---|---|
 | `id` | UUID, primary key | Identifies one attempt to produce one image. |
 | `chatId` | UUID, foreign key | The chat that owns this job and its result. |
-| `userId` | text | The user who started this attempt and whose allowance pays for it. |
+| `userId` | text | The user who started this attempt. Its charge records the payer separately. |
 | `messageId` | UUID, nullable | The originating message in the same chat. Preview-only jobs can omit it. |
 | `action` | enum | `generate`, `edit`, `background`, `remove`, or `fill`. |
 | `sourceAssetId` | UUID | The exact input image in the same chat. |
@@ -163,23 +163,24 @@ Claim a queued job only when it still has the expected status. Save the result a
 | Column | Type | Rule |
 |---|---|---|
 | `id` | UUID, primary key | Identifies one credit event. |
-| `userId`, `month` | text, date | Reference the relevant `MonthlyUsage` row together. |
+| `userId` | text | The actor who requested the generation attempt. |
+| `payerId`, `month` | text, date | Reference the relevant `MonthlyUsage` row together. |
 | `generationId` | UUID | Stable reference recorded at charge time. It can outlive the job row. |
 | `kind` | enum | `charge` or `refund`. |
 | `amount` | positive integer | Use the original charge amount for a refund. |
 | `createdAt` | timestamptz | When the event occurred, even if `month` is earlier. |
 
-Enforce one charge and at most one refund per job with `UNIQUE (generationId, kind)`. To refund, read the original charge and copy its owner, month, and amount. Keep entries append-only during normal operation. Index `(userId, month)` for audits. Determine account-level retention before implementing deletion.
+Enforce one charge and at most one refund per job with `UNIQUE (generationId, kind)`. To refund, read the original charge and copy its actor, payer, month, and amount. Keep entries append-only during normal operation. Index `(payerId, month)` for audits. Charges written before workspace billing continue to use the original Personal payer, including jobs submitted in a team at the time.
 
 ### MonthlyUsage
 
 | Column | Type | Rule |
 |---|---|---|
-| `userId` | text, foreign key | Owner in `User`. Part of the primary key. |
+| `payerId` | text | The verified Clerk user ID for Personal or organization ID for Team. Part of the primary key. |
 | `month` | date | First day of the UTC calendar month. Part of the primary key. |
-| `used` | nonnegative integer | Sum of charges minus refunds in `CreditEntry` for this user and month. |
+| `used` | nonnegative integer | Sum of charges minus refunds in `CreditEntry` for this payer and month. |
 
-For each paid request, conditionally increment `used` only if the resulting total is within the limit read from Clerk entitlements. Use a single guarded update for the counter. Free is 10 generations per month and two variations per request. Pro is 200 and four. Each generated variation, edit, background change, removal, or 16:9 fill costs one. [PostgreSQL transaction isolation](https://www.postgresql.org/docs/current/transaction-iso.html#XACT-READ-COMMITTED)
+For each paid request, conditionally increment `used` only if the resulting total fits the active workspace's limit from `lib/plans.ts`. A single guarded update serializes requests from different chats or team members against the same payer row. An upgrade or downgrade changes the ceiling for that month and preserves its usage. Each generated variation, edit, background change, removal, or new 16:9 fill costs one. Stored fills, ordinary crops, headlines, and downloads use no generations. [PostgreSQL transaction isolation](https://www.postgresql.org/docs/17/transaction-iso.html#XACT-READ-COMMITTED)
 
 ### Same-chat references
 
@@ -230,7 +231,7 @@ Read chats in the active context, then load their messages, jobs, and images. Te
 
 - Confirm chat draft behavior and how users navigate branches and saved renditions.
 - Decide how long an unreferenced upload can stay in Cloudinary and how cleanup accounts for submissions still in progress.
-- Decide credit retention on account deletion and whether HD download needs a separate paid upscale action.
+- Decide credit retention on account deletion. HD downloads currently deliver the full available rendition without upscaling.
 - When approving this model, reconcile the project note that currently describes `Generation` as the credit ledger.
 - With the installed Prisma 8 versions, confirm the contract expresses the composite and partial constraints. Review the planned migration before applying it.
 - Test ownership and same-chat failures, repeated submits, two submissions racing for the last credit, a mixed-success batch, and a refund across midnight UTC at the month boundary. Audit that each counter equals its ledger total and remains explainable after job cleanup.

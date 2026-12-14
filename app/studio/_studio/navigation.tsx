@@ -1,17 +1,20 @@
-import { Box, Ellipsis, History, Plus, Tag } from "lucide-react";
+import { Box, Ellipsis, History, Plus, Tag, Zap } from "lucide-react";
 import Link from "next/link";
 import type { Ref } from "react";
 import { Badge, Button, IconButton, NavItem } from "@/components/ui/controls";
 import { Barcode, Brand, Media, Panel } from "@/components/ui/presentation";
 import { pricingPath } from "@/lib/auth-routes";
 import type { Chat } from "@/lib/data/studio/types";
+import type { StudioUsage } from "@/lib/studio/usage";
 import { StudioAccountMenu } from "./account-menu";
 import styles from "./studio.module.css";
 
-export function StudioHeader({ historyOpen, toggleHistory, historyButton }: {
+export function StudioHeader({ historyOpen, toggleHistory, historyButton, usage, refreshUsage }: {
   historyOpen: boolean;
   toggleHistory: () => void;
   historyButton: Ref<HTMLButtonElement>;
+  usage: StudioUsage | null;
+  refreshUsage: () => void;
 }) {
   return (
     <header className={styles.header}>
@@ -20,7 +23,15 @@ export function StudioHeader({ historyOpen, toggleHistory, historyButton }: {
         <Badge tone="outline"><Box aria-hidden /> STUDIO</Badge>
         <Link href={pricingPath}><Tag aria-hidden /> PRICING</Link>
       </nav>
-      <StudioAccountMenu />
+      <div className={styles.headerDetails}>
+        <div className={styles.usage} aria-label="Workspace plan and usage">
+          {usage ? <>
+            <Badge tone="neutral">{usage.plan}</Badge>
+            <Badge tone="mint"><Zap aria-hidden />{usage.remaining} {usage.remaining === 1 ? "generation" : "generations"} left</Badge>
+          </> : <Button variant="secondary" onClick={refreshUsage}>Plan unavailable · Retry</Button>}
+        </div>
+        <StudioAccountMenu />
+      </div>
       <Button className={styles.chatsToggle} ref={historyButton} variant="ghost"
         aria-expanded={historyOpen} aria-controls="studio-history" onClick={toggleHistory}>
         <History aria-hidden /> Chats

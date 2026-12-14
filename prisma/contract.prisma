@@ -145,27 +145,26 @@ model Generation {
 model CreditEntry {
   id           Uuid @id
   userId       String
+  payerId      String
   month        Date
   generationId Uuid
   kind         CreditKind
   amount       Int
   createdAt    DateTime
 
-  usage MonthlyUsage @relation(fields: [userId, month], references: [userId, month])
+  usage MonthlyUsage @relation(fields: [payerId, month], references: [payerId, month])
 
   @@unique([generationId, kind])
-  @@index([userId, month])
+  @@index([payerId, month])
   @@check(expression: sql`amount > 0`, name: "credit_entry_positive_amount")
 }
 
 model MonthlyUsage {
-  userId String
+  payerId String
   month  Date
   used   Int
 
-  user User @relation(fields: [userId], references: [id])
-
-  @@id([userId, month])
+  @@id([payerId, month])
   @@check(expression: sql`used >= 0`, name: "monthly_usage_nonnegative")
   @@check(expression: sql`EXTRACT(DAY FROM month) = 1`, name: "monthly_usage_first_day")
 }

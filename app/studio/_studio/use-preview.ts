@@ -4,10 +4,10 @@ import type { Ratio } from "@/lib/data/studio/types";
 import type { FillRequest, previewDetails } from "@/lib/studio/preview";
 import { readPreview, readPreviewImage, requestFill, updateHeadline, type StudioFetch } from "./requests";
 
-type PreviewImage = { key: string; url: string; filename: string };
+type PreviewImage = { key: string; url: string };
 type PreviewDetails = z.infer<typeof previewDetails>;
 
-export function usePreview(assetId: string | undefined, ratio: Ratio, studioFetch: StudioFetch) {
+export function usePreview(assetId: string | undefined, ratio: Ratio, studioFetch: StudioFetch, refreshUsage: () => void) {
   const [details, setDetails] = useState<PreviewDetails>();
   const [detailsError, setDetailsError] = useState("");
   const [fillError, setFillError] = useState("");
@@ -52,7 +52,10 @@ export function usePreview(assetId: string | undefined, ratio: Ratio, studioFetc
         if (controller.signal.aborted) return;
         setDetails(current => current && { ...current, fill: result.fill });
         setFillError("");
-        if (result.fill.status !== "queued" && result.fill.status !== "running") return;
+        if (result.fill.status !== "queued" && result.fill.status !== "running") {
+          if (result.fill.status === "failed") refreshUsage();
+          return;
+        }
       } catch {
         if (controller.signal.aborted) return;
         setFillError("Couldn’t check the landscape image. Reconnecting…");
@@ -64,7 +67,7 @@ export function usePreview(assetId: string | undefined, ratio: Ratio, studioFetc
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [assetId, pending, studioFetch]);
+  }, [assetId, pending, refreshUsage, studioFetch]);
 
   const canRender = Boolean(details && (ratio !== "16:9" || details.fill.status === "available"));
   const imageKey = canRender ? JSON.stringify([assetId, ratio, details?.headline, imageRevision]) : "";
@@ -72,7 +75,7 @@ export function usePreview(assetId: string | undefined, ratio: Ratio, studioFetc
     if (!assetId || !imageKey) return;
     const controller = new AbortController();
     let url: string | undefined;
-    void readPreviewImage(studioFetch, assetId, ratio, controller.signal).then(async ({ blob, filename }) => {
+    void readPreviewImage(studioFetch, assetId, ratio, controller.signal).then(async ({ blob }) => {
       if (controller.signal.aborted) return;
       url = URL.createObjectURL(blob);
       const preview = new Image();
@@ -81,7 +84,7 @@ export function usePreview(assetId: string | undefined, ratio: Ratio, studioFetc
       if (controller.signal.aborted) return;
       if (displayedUrl.current) URL.revokeObjectURL(displayedUrl.current);
       displayedUrl.current = url;
-      setImage({ key: imageKey, url, filename });
+      setImage({ key: imageKey, url });
     }).catch((error: unknown) => {
       if (!controller.signal.aborted) setRenderError({ key: imageKey,
         message: error instanceof Error ? error.message : "Couldn’t render this preview." });
@@ -111,6 +114,7 @@ export function usePreview(assetId: string | undefined, ratio: Ratio, studioFetc
       if (!signal.aborted) {
         setDetails(current => current && { ...current, fill });
         fillSubmission.current = null;
+        refreshUsage();
       }
     } catch (error) {
       if (!signal.aborted) setFillError(error instanceof Error ? error.message : "Couldn’t request the landscape image.");
@@ -121,6 +125,18 @@ export function usePreview(assetId: string | undefined, ratio: Ratio, studioFetc
 
   return {
     details, detailsError, fillError, startingFill, pending, save, startLandscape,
+    async download() {
+      const signal = mutations.current?.signal;
+      if (!assetId || !signal) return;
+      const { blob, filename } = await readPreviewImage(studioFetch, assetId, ratio, signal);
+      if (signal.aborted) return;
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
+    },
     renderError: renderError?.key === imageKey ? renderError.message : "",
     image: image?.key === imageKey ? image : undefined,
     reloadDetails() {

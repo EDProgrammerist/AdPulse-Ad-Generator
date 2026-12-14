@@ -1,0 +1,533 @@
+[
+  {
+    "id": "renameColumn.MonthlyUsage.userId",
+    "label": "Rename column \"MonthlyUsage\".\"userId\" to \"payerId\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "payerId",
+        "table": "MonthlyUsage"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"userId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "MonthlyUsage",
+          "userId"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"userId\" on \"MonthlyUsage\""
+        }
+      },
+      {
+        "description": "ensure column \"payerId\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "MonthlyUsage",
+          "payerId"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"payerId\" on \"MonthlyUsage\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "rename column \"userId\" to \"payerId\"",
+        "sql": "ALTER TABLE \"public\".\"MonthlyUsage\" RENAME COLUMN \"userId\" TO \"payerId\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"payerId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "MonthlyUsage",
+          "payerId"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"payerId\" on \"MonthlyUsage\""
+        }
+      },
+      {
+        "description": "verify column \"userId\" no longer exists",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "MonthlyUsage",
+          "userId"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"userId\" on \"MonthlyUsage\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropConstraint.CreditEntry.CreditEntry_userId_month_fkey",
+    "label": "Drop constraint \"CreditEntry_userId_month_fkey\" on \"CreditEntry\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "CreditEntry_userId_month_fkey",
+        "table": "CreditEntry"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"CreditEntry_userId_month_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "CreditEntry_userId_month_fkey",
+          "public",
+          "\"public\".\"CreditEntry\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"CreditEntry_userId_month_fkey\" on \"CreditEntry\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop constraint \"CreditEntry_userId_month_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"CreditEntry\" DROP CONSTRAINT \"CreditEntry_userId_month_fkey\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"CreditEntry_userId_month_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "CreditEntry_userId_month_fkey",
+          "public",
+          "\"public\".\"CreditEntry\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"CreditEntry_userId_month_fkey\" on \"CreditEntry\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropConstraint.MonthlyUsage.MonthlyUsage_userId_fkey",
+    "label": "Drop constraint \"MonthlyUsage_userId_fkey\" on \"MonthlyUsage\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "MonthlyUsage_userId_fkey",
+        "table": "MonthlyUsage"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"MonthlyUsage_userId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "MonthlyUsage_userId_fkey",
+          "public",
+          "\"public\".\"MonthlyUsage\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"MonthlyUsage_userId_fkey\" on \"MonthlyUsage\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop constraint \"MonthlyUsage_userId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"MonthlyUsage\" DROP CONSTRAINT \"MonthlyUsage_userId_fkey\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"MonthlyUsage_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "MonthlyUsage_userId_fkey",
+          "public",
+          "\"public\".\"MonthlyUsage\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"MonthlyUsage_userId_fkey\" on \"MonthlyUsage\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropIndex.CreditEntry.CreditEntry_userId_month_idx_3048d3ae",
+    "label": "Drop index \"CreditEntry_userId_month_idx_3048d3ae\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "CreditEntry_userId_month_idx_3048d3ae",
+        "table": "CreditEntry"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"CreditEntry_userId_month_idx_3048d3ae\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"CreditEntry_userId_month_idx_3048d3ae\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "index \"CreditEntry_userId_month_idx_3048d3ae\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop index \"CreditEntry_userId_month_idx_3048d3ae\"",
+        "sql": "DROP INDEX \"public\".\"CreditEntry_userId_month_idx_3048d3ae\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"CreditEntry_userId_month_idx_3048d3ae\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"CreditEntry_userId_month_idx_3048d3ae\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"CreditEntry_userId_month_idx_3048d3ae\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropIndex.MonthlyUsage.MonthlyUsage_userId_idx_a489d58a",
+    "label": "Drop index \"MonthlyUsage_userId_idx_a489d58a\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "MonthlyUsage_userId_idx_a489d58a",
+        "table": "MonthlyUsage"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"MonthlyUsage_userId_idx_a489d58a\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"MonthlyUsage_userId_idx_a489d58a\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "index \"MonthlyUsage_userId_idx_a489d58a\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop index \"MonthlyUsage_userId_idx_a489d58a\"",
+        "sql": "DROP INDEX \"public\".\"MonthlyUsage_userId_idx_a489d58a\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"MonthlyUsage_userId_idx_a489d58a\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"MonthlyUsage_userId_idx_a489d58a\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"MonthlyUsage_userId_idx_a489d58a\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "column.public.CreditEntry.payerId",
+    "label": "Add column \"payerId\" to \"CreditEntry\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "payerId",
+        "table": "CreditEntry"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"payerId\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "CreditEntry",
+          "payerId"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"payerId\" on \"CreditEntry\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"payerId\"",
+        "sql": "ALTER TABLE \"public\".\"CreditEntry\" ADD COLUMN \"payerId\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"payerId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "CreditEntry",
+          "payerId"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"payerId\" on \"CreditEntry\""
+        }
+      },
+      {
+        "description": "verify column \"payerId\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "CreditEntry",
+          "payerId",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "data_migration.backfill-CreditEntry-payerId",
+    "label": "Data transform: backfill-CreditEntry-payerId",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "payerId",
+        "table": "CreditEntry"
+      }
+    },
+    "precheck": [
+      {
+        "description": "Check backfill-CreditEntry-payerId has work to do",
+        "sql": "SELECT EXISTS (SELECT \"id\" AS \"id\" FROM \"public\".\"CreditEntry\" WHERE \"CreditEntry\".\"payerId\" IS NULL LIMIT 1) AS ok",
+        "params": []
+      }
+    ],
+    "execute": [
+      {
+        "description": "Run backfill-CreditEntry-payerId",
+        "sql": "UPDATE \"CreditEntry\" SET \"payerId\" = \"userId\" WHERE \"payerId\" IS NULL",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "Verify backfill-CreditEntry-payerId resolved all violations",
+        "sql": "SELECT NOT EXISTS (SELECT \"id\" AS \"id\" FROM \"public\".\"CreditEntry\" WHERE \"CreditEntry\".\"payerId\" IS NULL LIMIT 1) AS ok",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "CreditEntry",
+            "column": "payerId",
+            "reason": "backfillMissedRows"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.CreditEntry.payerId",
+    "label": "Set NOT NULL on \"CreditEntry\".\"payerId\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "payerId",
+        "table": "CreditEntry"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"payerId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "CreditEntry",
+          "payerId"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"payerId\" on \"CreditEntry\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"payerId\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"CreditEntry\" WHERE \"payerId\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "CreditEntry",
+            "column": "payerId",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"payerId\"",
+        "sql": "ALTER TABLE \"public\".\"CreditEntry\" ALTER COLUMN \"payerId\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"payerId\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "CreditEntry",
+          "payerId",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.CreditEntry.CreditEntry_payerId_month_idx_dbfc57ab",
+    "label": "Create index \"CreditEntry_payerId_month_idx_dbfc57ab\" on \"CreditEntry\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "CreditEntry_payerId_month_idx_dbfc57ab",
+        "table": "CreditEntry"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"CreditEntry_payerId_month_idx_dbfc57ab\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"CreditEntry_payerId_month_idx_dbfc57ab\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"CreditEntry_payerId_month_idx_dbfc57ab\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"CreditEntry_payerId_month_idx_dbfc57ab\"",
+        "sql": "CREATE INDEX \"CreditEntry_payerId_month_idx_dbfc57ab\" ON \"public\".\"CreditEntry\" (\"payerId\", \"month\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"CreditEntry_payerId_month_idx_dbfc57ab\" exists on \"CreditEntry\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"CreditEntry_payerId_month_idx_dbfc57ab\"",
+          "i",
+          "I",
+          "\"public\".\"CreditEntry\"",
+          "btree",
+          "[\"payerId\",\"month\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.CreditEntry.CreditEntry_payerId_month_fkey",
+    "label": "Add foreign key \"CreditEntry_payerId_month_fkey\" on \"CreditEntry\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "CreditEntry_payerId_month_fkey",
+        "table": "CreditEntry"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"CreditEntry_payerId_month_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "CreditEntry_payerId_month_fkey",
+          "public",
+          "\"public\".\"CreditEntry\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"CreditEntry_payerId_month_fkey\" on \"CreditEntry\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"CreditEntry_payerId_month_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"CreditEntry\"\nADD CONSTRAINT \"CreditEntry_payerId_month_fkey\"\nFOREIGN KEY (\"payerId\", \"month\")\nREFERENCES \"public\".\"MonthlyUsage\" (\"payerId\", \"month\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"CreditEntry_payerId_month_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "CreditEntry_payerId_month_fkey",
+          "public",
+          "\"public\".\"CreditEntry\"",
+          "f",
+          "[\"payerId\",\"month\"]",
+          "\"public\".\"MonthlyUsage\"",
+          "[\"payerId\",\"month\"]",
+          "a",
+          "a"
+        ]
+      }
+    ]
+  }
+]

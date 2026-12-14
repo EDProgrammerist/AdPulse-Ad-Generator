@@ -3,14 +3,14 @@ import Image, { type StaticImageData } from "next/image";
 import type { ComponentProps, ReactNode } from "react";
 import styles from "./ui.module.css";
 
-export function Panel({ title, caption, id, children, variant, className }: {
-  title: string;
+type PanelProps = {
   caption?: string;
   id?: string;
   children: ReactNode;
-  variant?: "frame";
   className?: string;
-}) {
+} & ({ variant: "frame"; title: string } | { variant?: undefined; title: ReactNode });
+
+export function Panel({ title, caption, id, children, variant, className }: PanelProps) {
   return (
     <section className={[styles.panel, className].filter(Boolean).join(" ")} id={id} data-variant={variant} aria-label={variant === "frame" ? title : undefined}>
       {variant === "frame" && <CornerFrame />}

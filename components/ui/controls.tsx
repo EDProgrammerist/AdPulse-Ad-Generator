@@ -1,9 +1,12 @@
 import { Check, LoaderCircle } from "lucide-react";
+import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 import styles from "./ui.module.css";
 
+type ButtonVariant = "primary" | "action" | "secondary" | "ghost";
+
 type ButtonProps = ComponentProps<"button"> & {
-  variant?: "primary" | "action" | "secondary" | "ghost";
+  variant?: ButtonVariant;
   shape?: "field";
   busy?: boolean;
 };
@@ -16,6 +19,10 @@ export function Button({ variant, shape, busy, disabled, children, className, ..
       {children}
     </button>
   );
+}
+
+export function ButtonLink({ variant, className, ...props }: ComponentProps<typeof Link> & { variant?: ButtonVariant }) {
+  return <Link {...props} className={[styles.button, className].filter(Boolean).join(" ")} data-variant={variant} />;
 }
 
 type IconButtonProps = ComponentProps<"button"> & { label: string };

@@ -3,12 +3,14 @@ import { randomUUID } from "node:crypto";
 import type { EditSubmission } from "@/lib/actions/ad-edits";
 import { readOwnedEdit, retryEdit, saveEdit, selectStudioAsset } from "@/lib/data/studio/edits";
 import { claimGeneration, completeGeneration, failGeneration, GenerationLimitError, queueVariations,
-  readGeneration, readOwnedGeneration, readOwnedVariations, retryVariation } from "@/lib/data/studio/generations";
+  readGeneration, readOwnedGeneration, readOwnedVariations, retryVariation, usageMonth } from "@/lib/data/studio/generations";
 import { readFilledImage, readFillJob, readPreviewSource, reserveFill, saveHeadline } from "@/lib/data/studio/preview";
 import { readOwnedChat } from "@/lib/data/studio/scope";
 import { runGenerationJobs } from "@/lib/jobs/generate";
-import { variationSlots } from "@/lib/studio/variations";
+import { defaultVariationCount, variationSlots } from "@/lib/studio/variations";
 import { db } from "@/prisma/db";
+
+const standardSlots = variationSlots.slice(0, defaultVariationCount);
 
 async function checkTeamJobs(personalChatId: string, personalOwnerId: string, personalAssetId: string) {
   const teamId = `org_${randomUUID()}`;
@@ -30,7 +32,8 @@ async function checkTeamJobs(personalChatId: string, personalOwnerId: string, pe
       bytes: 100, format: "png", headline: null, createdAt: now });
     await Message.create({ id: messageId, userId: owner.userId, chatId, role: "user", action: "generate", text: providerInput,
       photoAssetId: sourceAssetId, sourceAssetId: null, idempotencyKey: randomUUID(), createdAt: now });
-    await queueVariations(tx, { userId: owner.userId, chatId, messageId, sourceAssetId, providerInput }, now, 10, variationSlots, 1);
+    await queueVariations(tx, { userId: owner.userId, payerId: owner.userId, chatId, messageId, sourceAssetId, providerInput },
+      now, 10, standardSlots, 1);
   });
   assert(await readOwnedChat(personal, personalChatId));
   assert(await readOwnedChat(teammate, chatId));
@@ -44,6 +47,12 @@ async function checkTeamJobs(personalChatId: string, personalOwnerId: string, pe
   const attemptId = teamJobs.variations[0].attemptId;
   assert.equal(await readOwnedGeneration(otherTeam, attemptId), null);
   const result = await saveFixtureResult(owner.userId, attemptId);
+  const legacyJob = teamJobs.variations[1].attemptId;
+  assert.equal(await claimGeneration(owner.userId, legacyJob), 1);
+  await failGeneration(owner.userId, legacyJob, "Legacy team charge fixture");
+  const legacyLedger = await db.orm.public.CreditEntry.where({ generationId: legacyJob }).all();
+  assert.deepEqual(legacyLedger.map(entry => entry.kind).sort(), ["charge", "refund"]);
+  assert(legacyLedger.every(entry => entry.payerId === owner.userId));
   const teamRequest: EditSubmission = { chatId, sourceAssetId: result.id, action: "edit", prompt: "Team prompt", requestId: randomUUID() };
   assert.equal(await selectStudioAsset(owner, chatId, personalAssetId), false);
   assert.equal(await selectStudioAsset(otherTeam, chatId, result.id), false);
@@ -71,7 +80,7 @@ async function checkTeamJobs(personalChatId: string, personalOwnerId: string, pe
   const retry = retried.jobs.find(job => job.id === retryId);
   assert(retry);
   const charges = await db.orm.public.CreditEntry.where({ generationId: retryId }).all();
-  assert.deepEqual(charges.map(entry => [entry.kind, entry.userId]), [["charge", retry.userId]]);
+  assert.deepEqual(charges.map(entry => [entry.kind, entry.userId, entry.payerId]), [["charge", retry.userId, teamId]]);
   const child = await saveFixtureResult(retry.userId, retryId);
   assert.equal((await readOwnedEdit(owner, saved.messageId))?.edit.selectedAssetId, child.id);
   await selectStudioAsset(owner, chatId, child.id);
@@ -123,7 +132,7 @@ async function checkTeamFill(owner: Parameters<typeof reserveFill>[0], teammate:
   assert(reuse.status === "ready" && reuse.job?.id === job.id && reuse.job.status === "succeeded");
   const { CreditEntry } = db.orm.public;
   const charges = await CreditEntry.where({ generationId: job.id }).all();
-  assert.deepEqual(charges.map(entry => [entry.kind, entry.userId]), [["charge", job.userId]]);
+  assert.deepEqual(charges.map(entry => [entry.kind, entry.userId, entry.payerId]), [["charge", job.userId, owner.organizationId]]);
   const refunds = await CreditEntry.where({ generationId: failed.id }).all();
   assert.deepEqual(refunds.map(entry => entry.kind).sort(), ["charge", "refund"]);
   assert.deepEqual(refunds[0].month, refunds[1].month);
@@ -207,7 +216,7 @@ async function checkJobs() {
   const providerInput = "Generation job smoke fixture";
   const now = new Date();
   const previousMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 0));
-  const source = { userId, chatId, messageId, sourceAssetId, providerInput };
+  const source = { userId, payerId: userId, chatId, messageId, sourceAssetId, providerInput };
 
   await db.transaction(async tx => {
     const { User, Chat, Message, Asset } = tx.orm.public;
@@ -219,14 +228,14 @@ async function checkJobs() {
       bytes: 100, format: "png", headline: null, createdAt: previousMonth });
     await Message.create({ id: messageId, userId, chatId, role: "user", action: "generate", text: providerInput,
       photoAssetId: sourceAssetId, sourceAssetId: null, idempotencyKey: randomUUID(), createdAt: previousMonth });
-    await queueVariations(tx, source, previousMonth, 2, variationSlots, 1);
+    await queueVariations(tx, source, previousMonth, 2, standardSlots, 1);
   });
 
   const initial = await readOwnedVariations(scope, messageId);
   assert(initial);
   assert.equal(await readOwnedVariations({ userId: `other-${userId}`, organizationId: null }, messageId), null);
   assert.deepEqual(initial.variations.map(variation => variation.status), ["queued", "queued"]);
-  await assert.rejects(db.transaction(tx => queueVariations(tx, source, previousMonth, 2, variationSlots, 2)), GenerationLimitError);
+  await assert.rejects(db.transaction(tx => queueVariations(tx, source, previousMonth, 2, standardSlots, 2)), GenerationLimitError);
   const [first, second] = initial.variations;
   const contenders = await Promise.all([claimGeneration(userId, first.attemptId), claimGeneration(userId, first.attemptId)]);
   assert.deepEqual(contenders.sort(), [0, 1]);
@@ -261,12 +270,67 @@ async function checkJobs() {
   await runGenerationJobs(userId, [successor]);
   const recovered = await readOwnedVariations(scope, messageId);
   assert.deepEqual(recovered?.variations.map(variation => variation.status), ["failed", "succeeded"]);
-  assert.deepEqual((await MonthlyUsage.where({ userId }).orderBy(usage => usage.month.asc()).all()).map(usage => usage.used), [1, 0]);
+  assert.deepEqual((await MonthlyUsage.where({ payerId: userId }).orderBy(usage => usage.month.asc()).all()).map(usage => usage.used), [1, 0]);
   console.log("Verified guarded credit limits, exclusive claims, partial success, concurrent retries, and refunds to the original UTC month. No provider generation starts.");
   const result = mixed?.variations[1];
   assert(result?.status === "succeeded");
   await checkEdits(userId, chatId, result.assetId, sourceAssetId);
   await checkTeamJobs(chatId, userId, result.assetId);
+  await checkSharedQuota();
+}
+
+async function checkSharedQuota() {
+  const organizationId = `org_${randomUUID()}`;
+  const actors = [`quota-check-${randomUUID()}`, `quota-check-${randomUUID()}`];
+  const now = new Date();
+  const providerInput = "Shared quota fixture";
+  const sources = Array.from({ length: 5 }, (_, index) => ({
+    payerId: organizationId, userId: actors[index % actors.length], chatId: randomUUID(),
+    sourceAssetId: randomUUID(), messageId: randomUUID(), providerInput,
+  }));
+  await db.transaction(async tx => {
+    const { User, Chat, Asset, Message } = tx.orm.public;
+    for (const id of actors) await User.create({ id });
+    for (const source of sources) {
+      const { userId, chatId, sourceAssetId, messageId } = source;
+      await Chat.create({ id: chatId, userId, organizationId, title: providerInput, selectedAssetId: null, createdAt: now, lastActivityAt: now });
+      await Asset.create({ id: sourceAssetId, userId, chatId, kind: "upload", parentId: null, generationId: null,
+        cloudinaryAssetId: randomUUID(), publicId: `fixtures/${sourceAssetId}`, width: 1, height: 1,
+        bytes: 100, format: "png", headline: null, createdAt: now });
+      await Message.create({ id: messageId, userId, chatId, role: "user", action: "generate", text: providerInput,
+        photoAssetId: sourceAssetId, sourceAssetId: null, idempotencyKey: randomUUID(), createdAt: now });
+    }
+  });
+  const reservations = await Promise.allSettled(sources.map(source => db.transaction(tx =>
+    queueVariations(tx, source, now, 9, variationSlots, 1))));
+  assert.equal(reservations.filter(result => result.status === "fulfilled").length, 2);
+  assert.equal(reservations.filter(result => result.status === "rejected" && result.reason instanceof GenerationLimitError).length, 3);
+  const { CreditEntry, Generation, MonthlyUsage } = db.orm.public;
+  const month = usageMonth(now);
+  assert.equal((await MonthlyUsage.where({ payerId: organizationId, month }).first())?.used, 8);
+  for (const payerId of actors) assert.equal(await MonthlyUsage.where({ payerId, month }).first(), null);
+  const charges = await CreditEntry.where({ payerId: organizationId, kind: "charge" }).all();
+  assert.equal(charges.length, 8);
+  const chargedJob = await Generation.where({ id: charges[0].generationId }).firstOrThrow();
+  const charged = await readOwnedVariations({ userId: chargedJob.userId, organizationId }, chargedJob.messageId ?? "");
+  assert.deepEqual(charged?.variations.map(variation => variation.slot), [1, 2, 3, 4]);
+
+  for (const charge of charges) {
+    assert.equal(await claimGeneration(charge.userId, charge.generationId), 1);
+    if (charge.generationId === chargedJob.id) {
+      await Promise.all([failGeneration(charge.userId, charge.generationId, "Quota fixture failure"),
+        failGeneration(charge.userId, charge.generationId, "Duplicate failure")]);
+    } else {
+      const job = await Generation.where({ id: charge.generationId }).firstOrThrow();
+      await completeGeneration(job, { cloudinaryAssetId: randomUUID(), publicId: `generations/${job.id}`,
+        width: 1, height: 1, bytes: 100, format: "png" });
+    }
+  }
+  const refund = await CreditEntry.where({ payerId: organizationId, kind: "refund" }).all();
+  assert.equal(refund.length, 1);
+  assert.equal(refund[0].generationId, chargedJob.id);
+  assert.equal((await MonthlyUsage.where({ payerId: organizationId, month }).first())?.used, charges.length - refund.length);
+  console.log("Verified five concurrent requests share a cap across team members and chats, whole four-slot batches, and one partial refund.");
 }
 
 void checkJobs().finally(() => db.close()).catch((error: unknown) => {

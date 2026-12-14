@@ -1,10 +1,11 @@
 import { Crop, Eraser, Image, Pencil, Plus, Send, Sparkles, UserRound, X, Zap } from "lucide-react";
 import { type FormEvent, type Ref, useRef } from "react";
-import { Badge, Button, Field, IconButton } from "@/components/ui/controls";
+import { Badge, Button, ChoiceGroup, Field, IconButton } from "@/components/ui/controls";
 import { ActionCard, Brand, Media, Panel } from "@/components/ui/presentation";
 import type { Message, ProductPhoto } from "@/lib/data/studio/types";
 import { editActions, editDetails, type EditAction } from "@/lib/actions/ad-edits";
 import { maxPromptLength } from "@/lib/studio/uploads";
+import type { VariationCount } from "@/lib/studio/variations";
 import { statusCopy, VariationStrip, VariationTile } from "./results";
 import styles from "./studio.module.css";
 
@@ -62,7 +63,7 @@ function ChatMessage({ message, context, selectedId, showPhoto, pollError, onSel
 
 export function Conversation({ messages, context, selectedId, selectedLabel, action, prompt, photo, error, uploading, saving, pollErrors,
   canSubmit, resizing, promptRef, onPhoto, onCancelUpload, onRemove, onPrompt, onSubmit, onSelect,
-  onRetry, onAction, onResize, onNew }: {
+  onRetry, onAction, onResize, onNew, generationBlocked, variationCount, onVariationCount }: {
   messages: readonly Message[];
   context: string;
   selectedId?: string;
@@ -75,6 +76,9 @@ export function Conversation({ messages, context, selectedId, selectedLabel, act
   saving?: boolean;
   pollErrors: Readonly<Record<string, string>>;
   canSubmit: boolean;
+  generationBlocked?: string;
+  variationCount: VariationCount;
+  onVariationCount?: (count: VariationCount) => void;
   resizing: boolean;
   promptRef: Ref<HTMLTextAreaElement>;
   onPhoto: (file: File) => void;
@@ -133,6 +137,11 @@ export function Conversation({ messages, context, selectedId, selectedLabel, act
         )}
         {saving && <p role="status">{action ? "Saving your edit…" : "Verifying photo and saving chat…"}</p>}
         {error && <p className={styles.error} role="alert">{error}</p>}
+        {!error && generationBlocked && <p role="status">{generationBlocked}</p>}
+
+        {!action && onVariationCount && <ChoiceGroup label="Number of variations" name="studio-variations"
+          options={["2 variations", "4 variations"]} value={`${variationCount} variations`}
+          onValueChange={value => onVariationCount(value === "4 variations" ? 4 : 2)} />}
 
         <Field multiline label={promptLabel} ref={promptRef} rows={1} maxLength={maxPromptLength} value={prompt} readOnly={saving}
           onChange={event => onPrompt(event.target.value)} placeholder={`${promptLabel}…`}

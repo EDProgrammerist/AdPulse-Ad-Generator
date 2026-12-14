@@ -1,6 +1,10 @@
-export type StudioScope = { userId: string; organizationId: string | null };
+export type StudioScope = { userId: string; organizationId: string | null; historyLimit?: number };
 
 export const studioContextHeader = "X-AdPulse-Context";
+
+export function studioPayerId({ userId, organizationId }: StudioScope) {
+  return organizationId ?? userId;
+}
 
 export function studioContextKey({ userId, organizationId }: StudioScope) {
   return `${userId}:${organizationId ?? "personal"}`;

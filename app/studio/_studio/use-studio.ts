@@ -3,8 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import type { EditAction, EditStatus, EditSubmission } from "@/lib/actions/ad-edits";
 import type { Chat, Message, ProductPhoto, Ratio } from "@/lib/data/studio/types";
+import { standardChatHistoryLimit } from "@/lib/plans";
 import { maxPromptLength, photoFile, savedImagePath, type StudioSubmission } from "@/lib/studio/uploads";
-import { isActiveVariation, type StudioVariation, type StudioVariations } from "@/lib/studio/variations";
+import type { StudioUsage } from "@/lib/studio/usage";
+import { defaultVariationCount, isActiveVariation, type StudioVariation, type StudioVariations, type VariationCount } from "@/lib/studio/variations";
 import { readVariations, retryVariation, saveSelection, submitStudioBrief, submitStudioEdit, uploadProductPhoto, type StudioFetch } from "./requests";
 import { resultGroups, studioVersions } from "./versions";
 
@@ -14,6 +16,7 @@ type Draft = {
   submission?: StudioSubmission;
   editSubmission?: EditSubmission;
   action?: EditAction;
+  variationCount?: VariationCount;
   error?: string;
   uploading?: boolean;
   saving?: boolean;
@@ -50,8 +53,12 @@ function updateVariations(chats: readonly Chat[], chatId: string, messageId: str
         return { ...message, edit: incoming };
       }
       const existing = message.variations;
-      const variations: StudioVariations = existing
-        ? [latestVariation(existing[0], incoming[0]), latestVariation(existing[1], incoming[1])] : incoming;
+      if (!existing || existing.length !== incoming.length) return { ...message, variations: incoming };
+      const first = latestVariation(existing[0], incoming[0]);
+      const second = latestVariation(existing[1], incoming[1]);
+      const variations: StudioVariations = existing.length === 4 && incoming.length === 4
+        ? [first, second, latestVariation(existing[2], incoming[2]), latestVariation(existing[3], incoming[3])]
+        : [first, second];
       return { ...message, variations };
     });
     const updated = { ...chat, messages };
@@ -60,7 +67,8 @@ function updateVariations(chats: readonly Chat[], chatId: string, messageId: str
   });
 }
 
-export function useStudio(initialChats: readonly Chat[], context: string, inTeam: boolean, studioFetch: StudioFetch) {
+export function useStudio(initialChats: readonly Chat[], context: string, inTeam: boolean, studioFetch: StudioFetch,
+  usage: StudioUsage | null, refreshUsage: () => void) {
   const [chats, setChats] = useState(initialChats);
   const [chatId, setChatId] = useState(initialChats[0]?.id ?? "draft");
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
@@ -72,6 +80,7 @@ export function useStudio(initialChats: readonly Chat[], context: string, inTeam
   const retryRequests = useRef(new Map<string, AbortController>());
   const selectionWrites = useRef(new Map<string, Promise<void>>());
   const selectionRevisions = useRef(new Map<string, number>());
+  const observedRefunds = useRef(new Set<string>());
 
   useEffect(() => {
     const activeUploads = uploads.current;
@@ -89,7 +98,8 @@ export function useStudio(initialChats: readonly Chat[], context: string, inTeam
     };
   }, []);
 
-  const chat = chats.find(item => item.id === chatId);
+  const visibleChats = usage?.fullChatHistory ? chats : chats.slice(0, standardChatHistoryLimit);
+  const chat = visibleChats.find(item => item.id === chatId);
   const messages = chat?.messages ?? [];
   const draft = drafts[chatId] ?? emptyDraft;
   const photo = draft.photo === undefined ? chat?.photo : draft.photo;
@@ -102,8 +112,14 @@ export function useStudio(initialChats: readonly Chat[], context: string, inTeam
   const selected = versions.find(version => version.id === chat?.selectedAssetId)
     ?? versions.find(version => version.id === selectedResult?.variations[0]?.id);
   const action = draft.action;
+  const variationCount = usage?.variationsPerRequest === 4
+    ? draft.variationCount ?? (usage.remaining >= 4 ? 4 : defaultVariationCount)
+    : defaultVariationCount;
+  const cost = action ? 1 : variationCount;
+  const generationBlocked = usage?.generationBlocked ?? (usage && usage.remaining < cost ? "You don’t have enough generations left for this request." : undefined);
+  const allowance = usage && (!generationBlocked || (action ? draft.editSubmission : draft.submission));
   const canSubmit = Boolean((action ? selected : photo) && draft.prompt.trim() && draft.prompt.trim().length <= maxPromptLength
-    && !draft.saving && !draft.uploading);
+    && allowance && !draft.saving && !draft.uploading);
 
   const activeMessages = messages.filter(message => message.edit ? isActiveVariation(message.edit.attempt)
     : message.variations?.some(isActiveVariation)).map(message => message.id).join(",");
@@ -116,6 +132,12 @@ export function useStudio(initialChats: readonly Chat[], context: string, inTeam
       try {
         const variations = await readVariations(studioFetch, messageId, controller.signal);
         if (controller.signal.aborted) return;
+        const failed = (Array.isArray(variations) ? variations : [variations.attempt])
+          .filter(attempt => attempt.status === "failed" && !observedRefunds.current.has(attempt.attemptId));
+        if (failed.length) {
+          failed.forEach(attempt => observedRefunds.current.add(attempt.attemptId));
+          refreshUsage();
+        }
         const allowSelection = revision === selectionRevisions.current.get(chatId) && !selectionWrites.current.has(chatId);
         setChats(current => updateVariations(current, chatId, messageId, variations, allowSelection));
         setPollErrors(current => {
@@ -137,7 +159,7 @@ export function useStudio(initialChats: readonly Chat[], context: string, inTeam
       controller.abort();
       timers.forEach(timer => window.clearTimeout(timer));
     };
-  }, [activeMessages, chatId, studioFetch]);
+  }, [activeMessages, chatId, refreshUsage, studioFetch]);
 
   async function retry(messageId: string, attemptId: string) {
     if (retryRequests.current.has(attemptId)) throw new Error("This variation is already being retried.");
@@ -147,7 +169,10 @@ export function useStudio(initialChats: readonly Chat[], context: string, inTeam
     try {
       const variations = await retryVariation(studioFetch, attemptId, controller.signal);
       const allowSelection = revision === selectionRevisions.current.get(chatId) && !selectionWrites.current.has(chatId);
-      if (!controller.signal.aborted) setChats(current => updateVariations(current, chatId, messageId, variations, allowSelection));
+      if (!controller.signal.aborted) {
+        setChats(current => updateVariations(current, chatId, messageId, variations, allowSelection));
+        refreshUsage();
+      }
     } finally {
       retryRequests.current.delete(attemptId);
     }
@@ -201,6 +226,7 @@ export function useStudio(initialChats: readonly Chat[], context: string, inTeam
       chatId: chat?.id,
       prompt: draft.prompt.trim(),
       photo: { kind: draft.photo ? "upload" : "saved", id: photo.id },
+      variationCount,
     };
     const controller = new AbortController();
     saves.current.set(chatId, controller);
@@ -208,6 +234,7 @@ export function useStudio(initialChats: readonly Chat[], context: string, inTeam
     try {
       const saved = await submitStudioBrief(studioFetch, pending, controller.signal);
       if (controller.signal.aborted) return;
+      refreshUsage();
       const savedPhoto = { ...photo, id: saved.photoId, src: savedImagePath(saved.photoId, context) };
       setChats(previous => {
         const existing = previous.find(item => item.id === saved.chatId);
@@ -243,6 +270,7 @@ export function useStudio(initialChats: readonly Chat[], context: string, inTeam
       if (controller.signal.aborted) return;
       const saved = await submitStudioEdit(studioFetch, pending, controller.signal);
       if (controller.signal.aborted) return;
+      refreshUsage();
       const allowSelection = revision === selectionRevisions.current.get(chatId) && !selectionWrites.current.has(chatId);
       setChats(previous => {
         const existing = previous.find(item => item.id === chatId);
@@ -293,7 +321,7 @@ export function useStudio(initialChats: readonly Chat[], context: string, inTeam
   }
 
   return {
-    chats, chatId, messages, draft, photo, previewStatus, selected, versions, canSubmit, pollErrors, retry, action,
+    chats: visibleChats, chatId, messages, draft, photo, previewStatus, selected, versions, canSubmit, pollErrors, retry, action, generationBlocked, variationCount,
     selectionError: selectionErrors[chatId], ratio: (selected && ratios[selected.id]) || selectedResult?.ratio || "Portrait",
     choosePhoto,
     cancelUpload,
@@ -303,6 +331,9 @@ export function useStudio(initialChats: readonly Chat[], context: string, inTeam
       updateDraft({ photo: null, submission: undefined, error: undefined });
     },
     setPrompt: (prompt: string) => updateDraft({ prompt, submission: undefined, editSubmission: undefined, error: undefined }),
+    setVariationCount(count: VariationCount) {
+      if (!saves.current.has(chatId) && count !== variationCount) updateDraft({ variationCount: count, submission: undefined, error: undefined });
+    },
     setAction(next: EditAction | undefined) {
       if (!saves.current.has(chatId) && action !== next) updateDraft({ action: next, editSubmission: undefined, error: undefined });
     },
