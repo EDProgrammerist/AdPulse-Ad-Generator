@@ -72,7 +72,7 @@ export default function PricingPage() {
         <CornerFrame />
         <div className={styles.intro}>
           <div>
-            <h1>Choose<br />your plan</h1>
+            <h1>Choose your plan</h1>
             <p>Generate, edit, and create product ads with AI.</p>
           </div>
           <div className={styles.artwork}>

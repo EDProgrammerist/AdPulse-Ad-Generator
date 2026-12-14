@@ -7,7 +7,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { Badge, ButtonLink } from "@/components/ui/controls";
-import { Barcode, Brand, CornerFrame, Panel } from "@/components/ui/presentation";
+import { Brand, Panel } from "@/components/ui/presentation";
 import { requireUserId } from "@/lib/auth";
 import { pricingPath, profilePath, studioEntryPath } from "@/lib/auth-routes";
 import { readAccountDeletion } from "@/lib/data/deletion-state";
@@ -27,10 +27,10 @@ function providerName(provider: string) {
   return providerNames[key] ?? key.split(/[_-]/).map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
 }
 
-function ProfileAvatar({ name, imageUrl, size }: { name: string; imageUrl?: string; size: "portrait" | "small" }) {
+function ProfileAvatar({ name, imageUrl }: { name: string; imageUrl?: string }) {
   const initials = name.split(/[\s@]+/).slice(0, 2).map(word => Array.from(word)[0]).join("").toUpperCase();
-  return <div className={styles.avatar} data-size={size} aria-hidden>
-    {imageUrl ? <Image src={imageUrl} alt="" fill unoptimized sizes={size === "portrait" ? "30vw" : "128px"} /> : initials}
+  return <div className={styles.avatar} aria-hidden>
+    {imageUrl ? <Image src={imageUrl} alt="" fill unoptimized sizes="96px" /> : initials}
   </div>;
 }
 
@@ -73,36 +73,28 @@ async function ProtectedProfile() {
     </header>
 
     <main className={styles.layout}>
-      <aside className={styles.rail}>
-        <div className={styles.portrait}>
-          <CornerFrame />
-          <ProfileAvatar name={name} imageUrl={imageUrl} size="portrait" />
+      <div className={styles.intro}>
+        <h1>My Profile</h1>
+        <p>Manage your account and subscription</p>
+        <div className={styles.identity}>
+          <ProfileAvatar name={name} imageUrl={imageUrl} />
+          {user ? <div className={styles.identityDetails}>
+            <h2>{name}</h2>
+            {email && email !== name && <p>{email}</p>}
+            <p className={styles.member}><CalendarDays aria-hidden /> Member since {memberDate.format(user.createdAt)}</p>
+          </div> : <div className={styles.identityDetails}><p role="status">Account details are unavailable.</p><RefreshProfile /></div>}
+          <AccountAction><Pencil aria-hidden /> Edit Profile</AccountAction>
         </div>
-        <nav className={styles.sidebar} aria-label="Profile navigation">
-          <ButtonLink variant="action" href={profilePath} aria-current="page"><User aria-hidden /> Profile</ButtonLink>
-          <BillingAction><CreditCard aria-hidden /> Plan &amp; Billing</BillingAction>
-          <AccountAction><Settings2 aria-hidden /> Account Settings</AccountAction>
-          <SignOutAction />
-          <Barcode />
-        </nav>
-      </aside>
+      </div>
+
+      <nav className={styles.sidebar} aria-label="Profile navigation">
+        <ButtonLink variant="secondary" href={profilePath} aria-current="page"><User aria-hidden /> Profile</ButtonLink>
+        <BillingAction><CreditCard aria-hidden /> Plan &amp; Billing</BillingAction>
+        <AccountAction><Settings2 aria-hidden /> Account Settings</AccountAction>
+        <SignOutAction />
+      </nav>
 
       <div className={styles.content}>
-        <CornerFrame />
-        <div className={styles.intro}>
-          <h1>My Profile</h1>
-          <p>Manage your account and subscription</p>
-          <div className={styles.identity}>
-            <ProfileAvatar name={name} imageUrl={imageUrl} size="small" />
-            {user ? <div className={styles.identityDetails}>
-              <h2>{name}</h2>
-              {email && email !== name && <p>{email}</p>}
-              <p className={styles.member}><CalendarDays aria-hidden /> Member since {memberDate.format(user.createdAt)}</p>
-            </div> : <div className={styles.identityDetails}><p role="status">Account details are unavailable.</p><RefreshProfile /></div>}
-            <AccountAction><Pencil aria-hidden /> Edit Profile</AccountAction>
-          </div>
-        </div>
-
         <Panel className={styles.plan} title={<span className="sr-only">Current plan</span>}>
           <div><strong className={styles.planBadge}><Badge tone="mint"><Zap aria-hidden /> {personalAccess?.plan ?? "Unavailable"}</Badge></strong><p>Your current plan</p></div>
           <div className={styles.billing}><CalendarDays aria-hidden /><div>

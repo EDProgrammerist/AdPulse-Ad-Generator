@@ -1,24 +1,22 @@
 .layout {
   position: relative;
   display: grid;
-  gap: var(--size-24);
-  max-inline-size: var(--size-1448);
-  margin: clamp(var(--size-32), 5vw, var(--size-76)) auto 0;
-  padding: clamp(var(--size-24), 3.7vw, var(--size-56)) clamp(var(--size-16), 2.5vw, var(--size-36));
+  gap: var(--section-gap);
+  max-inline-size: var(--size-1024);
+  margin: var(--section-gap) auto 0;
+  padding: var(--page-gutter);
 }
 
 .intro { min-inline-size: 0; }
 
 .intro h1 {
-  font: var(--weight-bold) clamp(var(--size-44), 4.5vw, var(--size-64))/.99 var(--font-angular);
+  font: var(--weight-bold) var(--page-heading)/1.1 var(--font-angular);
   letter-spacing: var(--tracking-tight);
-  text-transform: uppercase;
 }
 
 .intro p {
-  max-inline-size: 24ch;
-  margin-block-start: var(--size-20);
-  font: var(--size-20)/1.4 var(--font-ui);
+  margin-block-start: var(--size-8);
+  font: var(--size-16)/1.5 var(--font-ui);
 }
 
 .artwork { display: none; }
@@ -34,10 +32,9 @@
   isolation: isolate;
   display: flex;
   flex-direction: column;
-  gap: var(--size-24);
-  border: var(--size-2) solid var(--color-ink);
-  border-radius: var(--radius-portrait);
-  padding: clamp(var(--size-24), 2.25vw, var(--size-36)) clamp(var(--size-16), 1.8vw, var(--size-26)) var(--size-20);
+  gap: var(--size-16);
+  border-radius: var(--radius-shell);
+  padding: clamp(var(--size-16), 2vw, var(--size-24));
 }
 
 .card h2 > span {
@@ -66,18 +63,19 @@
 }
 
 .price strong {
-  font: var(--weight-bold) clamp(var(--size-44), 5vw, var(--size-76))/.94 var(--font-angular);
+  font: var(--weight-bold) clamp(var(--size-36), 4vw, var(--size-56))/1.05 var(--font-angular);
+  font-variant-numeric: tabular-nums;
   letter-spacing: var(--tracking-tight);
 }
 
-.description { margin-block: var(--size-16) var(--size-20); }
+.description { margin-block: var(--size-12) var(--size-16); }
 .card hr { border-color: var(--faint); }
 
 .features {
   display: grid;
   align-content: start;
-  gap: var(--size-12);
-  margin-block: var(--size-20) var(--size-32);
+  gap: var(--size-8);
+  margin-block: var(--size-16) var(--size-24);
 }
 
 .features li { display: flex; align-items: baseline; gap: var(--size-8); }
@@ -107,10 +105,17 @@
 .action p { font: var(--size-14)/var(--size-20) var(--font-ui); }
 
 @media (width >= 48rem) {
-  .plans { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .plans { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 0; }
+  .plans > .card { display: grid; grid-template-rows: subgrid; grid-row: span 6; row-gap: 0; }
+  .card > h2 { margin-block-end: var(--size-12); }
+  .cardContent { grid-template-rows: subgrid; grid-row: span 5; }
+  .action { grid-template-rows: auto minmax(var(--size-20), auto); }
+}
+
+@media (width >= 64rem) {
   .intro {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, .55fr);
+    grid-template-columns: minmax(0, 1fr) var(--size-206);
     align-items: center;
     gap: var(--size-36);
   }
@@ -123,24 +128,4 @@
   }
   .artwork img { border-radius: inherit; object-position: center 60%; }
   .artwork > span { inset: calc(-1 * var(--size-8)); }
-  .description { min-block-size: calc(2 * 1.5em); }
-  .action { grid-template-rows: auto var(--size-20); }
-}
-
-@media (width >= 80rem) {
-  .layout {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 2.8fr);
-    align-items: center;
-    gap: var(--size-36);
-  }
-  .layout > span { inset-inline: var(--size-28); }
-  .intro { grid-template-columns: minmax(0, 1fr); }
-  .artwork { aspect-ratio: 1 / 1.05; }
-  .plans { gap: var(--size-20); }
-  .plans > .card {
-    min-block-size: calc(2 * var(--size-286));
-    gap: var(--size-28);
-    padding-block-start: var(--size-44);
-  }
-  .action > :is(a, button) { min-block-size: var(--size-56); }
 }

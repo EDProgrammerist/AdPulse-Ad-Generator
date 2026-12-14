@@ -1,6 +1,5 @@
 import Image, { type StaticImageData } from "next/image";
 import { Suspense, type ReactNode } from "react";
-import { Badge } from "@/components/ui/controls";
 import { CornerFrame, MediaPlaceholder } from "@/components/ui/presentation";
 import { AuthHeader } from "./auth-header";
 import styles from "./auth.module.css";
@@ -14,10 +13,9 @@ export function AuthScreen({ title, artwork, artworkDescription, children }: {
   return (
     <div className={styles.page}>
       <AuthHeader />
-      <main className={styles.layout} data-artwork-first={title === "Sign up"}>
+      <main className={styles.layout}>
         <section className={styles.formPanel} aria-label={title}>
           <CornerFrame />
-          <Badge tone="mint">{title}</Badge>
           <Suspense fallback={<AuthLoading />}>
             {children}
           </Suspense>
@@ -25,7 +23,7 @@ export function AuthScreen({ title, artwork, artworkDescription, children }: {
         <div className={styles.photoPanel}>
           <CornerFrame />
           <Image src={artwork} alt={artworkDescription} className={styles.photo}
-            sizes="(max-width: 767px) 100vw, 50vw" preload />
+            sizes="(max-width: 440px) calc(100vw - 56px), (max-width: 768px) 384px, (max-width: 1080px) 44vw, 480px" preload />
         </div>
       </main>
     </div>

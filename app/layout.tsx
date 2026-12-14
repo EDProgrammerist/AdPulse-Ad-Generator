@@ -57,8 +57,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             socialButtonsBlockButtonManyInView: "Continue with {{provider|titleize}}",
             dividerText: "OR",
             signIn: { start: {
-              title: "Continue with AdPulse",
-              titleCombined: "Continue with AdPulse",
+              title: "Sign in to AdPulse",
+              titleCombined: "Sign in to AdPulse",
               subtitle: "Sign in to create, edit, and generate product ads with AI.",
               subtitleCombined: "Sign in to create, edit, and generate product ads with AI.",
               actionText: "New to AdPulse?",

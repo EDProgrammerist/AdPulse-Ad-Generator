@@ -75,8 +75,11 @@
   --studio-history-track: 310fr;
   --studio-conversation-track: 576fr;
   --studio-preview-track: 490fr;
-  --studio-header-height: 84px;
-  --studio-panel-height: 920px;
+  --page-gutter: clamp(var(--size-16), 2vw, var(--size-28));
+  --page-start: clamp(var(--size-12), 1.5vw, var(--size-20));
+  --section-gap: clamp(var(--size-16), 2.5vw, var(--size-36));
+  --header-height: var(--size-76);
+  --page-heading: clamp(var(--size-32), 4vw, var(--size-56));
   --stroke-icon: 1.8;
   --radius-check: var(--size-4);
   --radius-tile: var(--size-12);
@@ -132,5 +135,5 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-ui);
 }

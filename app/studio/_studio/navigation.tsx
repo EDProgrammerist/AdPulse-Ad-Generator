@@ -20,8 +20,8 @@ export function StudioHeader({ historyOpen, toggleHistory, historyButton, usage,
     <header className={styles.header}>
       <Brand name="AdPulse" />
       <nav className={styles.headerNav} aria-label="Main navigation">
-        <Badge tone="outline"><Box aria-hidden /> STUDIO</Badge>
-        <Link href={pricingPath}><Tag aria-hidden /> PRICING</Link>
+        <Badge tone="outline"><Box aria-hidden /> Studio</Badge>
+        <Link href={pricingPath}><Tag aria-hidden /> Pricing</Link>
       </nav>
       <div className={styles.headerDetails}>
         <div className={styles.usage} aria-label="Workspace plan and usage">
