@@ -11,46 +11,32 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 # AdPulse
 
-AI product ad studio. A signed in user uploads a product photo, describes the ad, gets 2 to 4 variations from Cloudinary, refines one by chatting, adds a headline, resizes it to square, 4 by 5 or 16 by 9, and downloads it. Every chat is saved. Free and Pro plans have monthly generation limits.
+AI product ad studio. A signed in user uploads a product photo, describes the ad, gets 2 to 4 variations from Cloudinary, refines one by chatting, adds a headline, resizes it to square, 4 by 5 or 16 by 9, and downloads it. Every chat is saved. Personal and Team workspaces have separate monthly generation allowances.
 
 This file is the project's memory and holds every decision that is still true. Each lasting choice is one line here with its reason, and the full trade off stays in the plan that made it. Plans in `prompts/` are history, and `prompts/README.md` indexes them.
 
 ## Brand
 
-- Look. Cream backgrounds, ink type, and yellow only for the main action. Once the design system exists, its tokens are the source of truth.
+- Look. Cream backgrounds, ink type, and yellow only for the main action. The design system tokens are the source of truth.
 - Voice. Short, plain and confident. Never invent testimonials, logos or usage numbers.
 
 ## Commands
 
-```bash
-nvm use                                # Node 24 (.nvmrc), because Prisma 8 wants Node 22.18, 24.11 or 26
-npm run dev                            # starts the app on localhost port 3000
-npm run lint
-npm run typecheck                      # tsc --noEmit (add the script if missing)
-npm run build
-npx prisma contract emit               # after any change to the contract
-npx prisma migration plan --name <what>   # plan a migration from the contract, then commit it
-npx prisma db migrate                  # apply the committed migrations
-npx prisma migration status            # check what is applied
-npx prisma@prev studio --url "$DATABASE_URL"   # browse the data, from a folder outside the project (Prisma 8 has no Studio)
-npx tsx prisma/seed.ts                 # dev sample chats (added with the database)
-npm run check:uploads                  # prove Cloudinary refuses unsigned access and access from another user (added with uploads)
-npm run setup:cloudinary               # create or fix the results upload preset (added with the first real ads)
-npm run check:provider                 # one real generation through the provider, and it asks first (added with the first real ads)
-npm run check:credits                  # prove double clicks, retries and races never overcharge, on the database (added with billing)
-npm run sweep                          # resolve stuck jobs (added with failure handling)
-npm run audit:credits                  # check the credit invariant (added with failure handling)
-```
+Use Node 24.11 or later in the Node 24 line. See [README.md](README.md) for local setup and the development migration command.
+
+- Run `npm run dev` for Studio on port 3000. Studio and its API use `.dev.tsx` and `.dev.ts` entry points enabled only in development.
+- Run `npm run lint`, `npm run typecheck` and `npm run build`.
+- Use `npm run check:uploads` for private upload access and `npm run check:generation-jobs` for job and credit checks on development PostgreSQL. Use `npm run sweep` to recover stuck jobs.
 
 ## Docs first
 
 Never assume a version. Read `package.json` and `npm ls`, then the docs for those versions.
 
 - **Next.js.** Use the bundled docs in `node_modules/next/dist/docs/`. Next.js 16 uses `proxy.ts`, not `middleware.ts`.
-- **Clerk.** Use the Clerk skills (`clerk`, `clerk-setup`, `clerk-nextjs-patterns`, `clerk-billing`) and the Clerk MCP.
-- **Cloudinary.** Use the Cloudinary plugin's MCP servers and skills (`cloudinary-docs`, `cloudinary-transformations`, `cloudinary-upload`, `cloudinary-next`). For Image Generation read the API reference at https://cloudinary.com/documentation/image_generation_api_reference
-- **Prisma and Postgres.** Prisma ORM 8, which is a release candidate. Pin one exact version, because Prisma promises no compatibility between release candidates. Never write version 7 code from memory (`PrismaClient`, `schema.prisma`, `prisma migrate`). Use the Prisma 8 docs, the `prisma-orm-setup` skill, the Prisma MCP, and the PostgreSQL docs for constraints, transactions and locking.
-- **Browser.** Use the Playwright MCP for screenshots.
+- **Clerk.** Use the relevant Clerk skills and Clerk MCP.
+- **Cloudinary.** Use the relevant Cloudinary skills and the [Image Generation API reference](https://cloudinary.com/documentation/image_generation_api_reference).
+- **Prisma and Postgres.** Keep exact Prisma 8 package pins. Use the installed Prisma 8 skills and docs and consult PostgreSQL docs for constraints, transactions and locking.
+- **Browser.** Use Playwright MCP for screenshots when available. Otherwise record the browser method used.
 - When a skill and the installed package disagree, trust the package source.
 
 ## Who owns what
@@ -58,34 +44,34 @@ Never assume a version. Read `package.json` and `npm ls`, then the docs for thos
 Each kind of data has one source of truth. Ask before moving a responsibility.
 
 - **Identity.** Clerk owns users, sessions, and team membership and invitations. Organizations have optional membership so users can switch between Personal and teams. `proxy.ts` is the optimistic gate. `lib/auth.ts` checks sessions at protected entry points, and `requireStudioScope()` reads the verified active organization. Insert a thin `User` row on the first write. Resolve prompt author names from Clerk.
-- **Plans.** Clerk Billing owns the personal `free` and `pro` plans and Pro features `four_variations`, `hd_download`, and `full_history`. `lib/entitlements.ts` checks the user's plan even in a team. Each paid job uses the submitting or retrying user's allowance.
+- **Plans.** Clerk Billing supplies the active workspace subscription and feature entitlements. `lib/entitlements.ts` verifies Personal Free/Pro or organization Team access server-side. `lib/plans.ts` holds limits. Unpaid teams can invite members and have zero generation allowance.
 - **Data.** Postgres through Prisma 8 owns relational data and credit transactions. The contract is `prisma/contract.prisma` and migrations are in `migrations/`. Applied migrations are immutable. The sole client is `prisma/db.ts`, data queries live in `lib/data/`, and the agreed model is `docs/data-model.md`. Change the model with owner approval and a migration.
-- **Images.** Cloudinary makes and stores every pixel. All calls are in `lib/cloudinary/`, and jobs only call its start, check and find. There is no fake image provider.
-- **Jobs.** `lib/jobs/` claims, starts, completes, fails and sweeps, and once billing is built it also reserves (the message first, then a conditional charge). The `Generation` table is the queue and the ledger. Jobs run in `after()` once the transaction commits and check Cloudinary every 2 s, and the studio polls a narrow route per message every 2 s.
-- **Actions.** `lib/actions/` maps each pill to its provider call and credit cost.
+- **Images.** Cloudinary generates and stores user and result images. Provider calls live in `lib/cloudinary/`. Use real Cloudinary for generation.
+- **Jobs.** `Generation` is the queue. `CreditEntry` is the ledger and `MonthlyUsage` holds the counter. `lib/data/studio/` reserves credits before `lib/jobs/` launches work in `after()` following commit. The sweeper can recover work without a Clerk session.
+- **Actions.** `lib/actions/ad-edits.ts` defines edit actions, instructions and input schemas.
 - **UI.** Primitives are in `components/ui/` and tokens are in `app/globals.css` (`@theme`). No raw colors, fonts or radii anywhere else.
 
 ## Design invariants
 
 Correctness rests on these. Never break one without asking. Every plan says which ones it touches.
 
-1. **Ownership.** Scope Studio access through the parent chat. Personal chats have a null organization ID and belong to the signed-in user. Team chats belong to the session's active Clerk organization. Keep each prompt's author and job's payer. Missing and inaccessible resources return the same 404.
+1. **Ownership.** Scope Studio access through the parent chat. Personal chats have a null organization ID and belong to the signed-in user. Team chats belong to the session's active Clerk organization. Keep prompt and job actors distinct from the payer, which is the verified user ID for Personal and organization ID for Team. Missing and inaccessible resources return the same 404.
 2. **Credits move only in a transaction**, together with the job rows they pay for. Use a conditional increment (`used + cost <= limit`), never read first and write later.
 3. **Idempotency.** Every paid job has a unique `idempotencyKey`. A repeat returns the existing job (catch the unique violation, SQL state 23505) and charges nothing.
-4. **Status moves forward only.** The order is queued, then running, then succeeded or failed. Each transition is a compare and set (`updateMany` with the expected status), and 0 rows means someone else did it. Failing refunds in the same transaction.
+4. **Status moves forward only.** The order is queued, then running, then succeeded or failed. Each transition is a compare and set (`updateMany` with the expected status), and 0 rows means someone else did it. A failure refunds once in the same transaction to the original payer and UTC month, including legacy Personal charges on team jobs.
 5. **No transaction across a network call.** Run a transaction, then the external call, then another transaction.
 6. **Asset pixels are immutable.** Edits create a new `Asset` with `parentId`. Only cheap presentation data changes in place, which means `Chat.selectedAssetId` and an asset's headline.
-7. **Derive cheap, store expensive.** Crops, headlines and formats are signed URLs. Generative fill and upscale run once as jobs and are stored, with at most one live job per source image and action.
+7. **Derive cheap, store expensive.** Crops, headlines and formats are signed URLs. A new 16:9 fill runs as a paid job and is stored for reuse, with at most one live fill job per source image.
 8. **Deterministic public IDs.** Results live at `generations/<generationId>`, so a retry or the sweeper finds what already exists.
 9. **Validate at every boundary** with zod. That covers actions, route handlers, provider responses and model output.
 10. **Every external call has a timeout.** Retry only idempotent calls, and never send the start of a paid task again. An unknown start looks for its result until the deadline, then completes or refunds.
 
 ## Cost safety
 
-- A **generation** is one image made by AI. Generate costs 1 per variation. Edit, Background and Remove cost 1 each. The 16 by 9 fill costs 1, once per asset. Headline, crop and download cost 0. The limits are counted per UTC calendar month, and they are 10 generations and 2 variations on Free, and 200 and 4 on Pro.
+- Charge one credit per generated variation, edit, background change, removal or new 16:9 fill. Stored fills, headlines, crops and downloads are free. Free has 10 per UTC month and two variations, Pro has 200 and up to four, and Team shares 600 and gets up to four with a five-member cap.
 - Save every AI result as its own Cloudinary asset before doing anything else to it. Chained AI effects in one URL run again and bill again for every step.
-- Strict transformations and restricted fetched URLs are on, and every image is `authenticated`, so the browser only gets URLs the server signed. A setting is only a claim until `npm run check:uploads` proves it.
-- There is no fake image provider. Test credits, ownership and status changes straight against the database, and test failures with requests Cloudinary refuses, because those start nothing. Each plan states a small real budget, usually 2 to 4 generations, for one end to end check, and the agent asks before going over.
+- Require strict transformations, restricted fetched URLs and authenticated storage for app-managed originals and results. Use server-signed delivery and check private access with `npm run check:uploads`.
+- Test credit, ownership and state changes against development PostgreSQL. Use provider requests that fail before starting paid work to test provider rejection. Record the approved generation budget in each plan and ask before exceeding it.
 
 ## Rules
 
@@ -95,7 +81,7 @@ Correctness rests on these. Never break one without asking. Every plan says whic
 - Raw SQL goes only through the `db.raw.sql` builder, and never from strings you join yourself.
 - Ask before adding a dependency or service, changing a schema that holds data, deleting data, resetting the database or deploying.
 - Whenever you need input, use the question panel with two to four options, the recommended one first, and batch the questions.
-- Keep code plain and readable.
+- **Deletion.** Use the resumable Personal cleanup in `lib/deletion.ts`. Block new writes and drain in-flight work before removing images and then Postgres data. Chat deletion preserves spent credits. Account deletion preserves team content, attribution and accounting, requires another admin on administered teams, and removes Clerk identity last. Keep the built-in Clerk self-deletion setting disabled.
 
 ## Building from designs
 
@@ -109,25 +95,13 @@ Designs arrive as images attached to the prompt. Pages match them in layout, spa
 
 ## Known gotchas
 
-- **Prisma 8.** The contract file must start with `// use prisma-8`, or `contract emit` skips it silently. Run `npx prisma contract emit` after every change. There is no `PrismaClient` and no driver adapter, and queries go through `db.orm`. The config file is `prisma.config.ts`, and it starts with `import "dotenv/config"`.
-- **Prisma in dev.** Keep one client on `globalThis`, or hot reload opens new connections.
-- **Migrations.** `migrate dev`, `migrate deploy`, `migrate reset` and `db push` do not exist in Prisma 8. Plan with `migration plan`, apply with `db migrate`, and trust `npx prisma migration status` for what is applied. `db update` changes the database straight from the contract without a migration file, so never use it.
-- **Check constraints and partial indexes.** Write them in the contract (`@@check`, and `where` on `@@index`), then read the planned migration SQL to confirm they are there.
-- **No increment.** Prisma 8 has no `{ increment: n }`, so the conditional charge (`used + cost <= limit`) is one raw SQL statement through `db.raw.sql`, inside the transaction.
-- **Prisma errors.** There are no P2002 style codes. A unique violation has `error.sqlState` 23505. Foreign key (23503) and check (23514) are Postgres's own codes, so confirm they arrive the same way.
-- **Seed and Studio.** Prisma 8 has no seed command and no Studio. Seed with a plain script that imports `db`, and browse data with Prisma 7's Studio from outside the project.
-- **Prisma Postgres URLs.** Use `postgres://…`. The `prisma+postgres://accelerate…` URLs are retired on 1 Dec 2026. A database from `npx create-db` is deleted after 24 hours unless you claim it.
-- **Cache Components and the clock.** Call `connection()` (from `next/server`) before `new Date()` or `randomUUID()` in a server render, inside a Suspense boundary.
-- **Image Generation.** It uses `image_to_image`, `"async": true`, one image per request, takes 20 to 40 s, and refers to the photo by its `asset_id`. It ignores the preset's `type`, so results land as public `upload` and the job renames them to `authenticated`. A repeat start to the same public id bills again. A key without upload permission returns a temporary image, which counts as a failure. A 403 "no active subscription" means the add on was never activated.
-- **Double billing.** An eager AI edit must match the delivered URL exactly, and saving results as new assets avoids this. `f_auto` and widths run the AI again on AI URLs.
-- **Silent failures.** A failed AI transformation that runs on request only shows in `X-Cld-Error`. Give up after 90 s and refund.
-- **Folders.** Check dynamic or fixed folder mode first. In fixed mode the folder is the public id's path, so there is no `asset_folder`, and the Admin API reports `folder`.
-- **Uploads.** Server Actions reject bodies over 1 MB. The browser posts to Cloudinary with params the server chose and signed (never sign params the browser chose), and the server confirms the file with the Admin API before any row is saved. Strict transformations block the unsigned URLs that `CldImage` makes.
-- **Cloudinary SDK timeout.** Its `timeout` option never aborts, so wrap calls in our own timeout.
-- **Clerk Billing.** Dev uses Clerk's test gateway (card 4242 4242 4242 4242). Production needs your own Stripe, and only USD works.
-- **Clerk theming.** Variables on `ClerkProvider` point at tokens (`var(--color-ink)`). Put `elements` classes on each component, because on the provider they leak into the profile modal. Clerk caps inputs at 36 px, so add `max-h-none`. The Clerk CLI writes keys to `.env.local`, so move them to `.env`.
-- **Layout data after an action.** Call `refresh()` (from `next/cache`) before `redirect()`, or the header's usage pill keeps its old number.
-- **Stale dev CSS.** Turbopack's dev cache can serve an old `globals.css`. Delete `.next/dev` and restart `npm run dev`.
+- **Prisma 8.** Keep `// use prisma-8` at the top of the contract. Run `npx prisma contract emit` after contract changes. Use `db.orm` and reuse the development client on `globalThis`.
+- **Migrations.** Use `npx prisma migration plan --name <what>` and inspect the generated operations for constraints and partial indexes. Apply checked-in migrations with `npx prisma db migrate` and verify with `npx prisma migration status`. Use migrations for schema changes.
+- **Cache Components.** Call `connection()` from `next/server` before reading the clock or generating a UUID in a server render, inside a Suspense boundary.
+- **Cloudinary generation.** Start one async `image_to_image` request per job using the reference `asset_id`. Poll the task and copy validated temporary output into authenticated storage. Inspect `X-Cld-Error` when fetching transformed images.
+- **Uploads.** The browser uploads directly with server-chosen, signed parameters. The server verifies the result with Cloudinary before saving the asset. Account for the product environment's fixed or dynamic folder mode.
+- **Clerk theming.** Point provider variables at design tokens and set component-specific `elements` on the component to keep styles out of other Clerk views.
+- **Dev CSS.** If Turbopack keeps serving stale `globals.css`, clear `.next/dev` and restart the dev server.
 
 ## How we build features
 
@@ -141,7 +115,7 @@ Designs arrive as images attached to the prompt. Pages match them in layout, spa
 2. **Ask.** If scope, behavior, data shape or cost is unclear, ask in the question panel. Pick sensible defaults for the rest and list them.
 3. **Plan.** Copy `prompts/TEMPLATE.md` to `prompts/NN-feature-name.md` and fill it in, including the Design section. Set its status to `review` and index it. The plan must be self contained, so a fresh session can build from this file plus the plan.
 4. **Stop for approval.** Write no app code until the user approves. Summarize in five lines and ask with three options, "Approve and build now", "Approve, I'll build in a fresh session" and "Change something".
-5. **Build** step by step ("build plan NN" starts here). Tick and commit each step as its check passes. If a step needs something the plan didn't approve, stop and ask.
+5. **Build** step by step ("build plan NN" starts here). Tick each step as its check passes. Create commits only when explicitly requested. If a step needs something the plan didn't approve, stop and ask.
 6. **Verify** with evidence. Run every check in the plan's Verification section and show the output.
 7. **Close out.** Write `## Result` and `## What we learned`, set the status to `done`, and update the index. Propose edits to this file, with one line and its reason for each lasting choice the plan made. Rewrite or delete stale lines, and keep it under 170 lines. Ask before saving.
 
@@ -159,10 +133,8 @@ End every code change with these headings, and leave out the empty ones.
 
 ## Checks
 
-- `npm run lint`, `npm run typecheck` and `npm run build` pass.
-- Schema changes come with a committed migration, and `npx prisma migration status` is clean.
-- Data pages handle loading, empty and error states, and the UI matches its design at 1440 px and 390 px.
-- Every new entry point checks session, input and ownership, and every paid path refunds on failure.
+- Run the commands above that cover the change. Check migration status on the approved database after schema changes.
+- Verify loading, empty and error states on data pages. For protected entry points, exercise session, input and ownership checks. For paid paths, verify refunds on failure.
 
 <!-- BEGIN:nextjs-agent-upgrade -->
 
