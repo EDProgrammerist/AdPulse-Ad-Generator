@@ -4,6 +4,10 @@
   "target": "postgres",
   "profileHash": "acce1918cc027c4643d54a338c3244818bcb05a68c5bf3bee655dc1ed12e8310",
   "roots": {
+    "AccountDeletion": {
+      "model": "AccountDeletion",
+      "namespace": "public"
+    },
     "Asset": {
       "model": "Asset",
       "namespace": "public"
@@ -14,6 +18,10 @@
     },
     "CreditEntry": {
       "model": "CreditEntry",
+      "namespace": "public"
+    },
+    "DeletionImage": {
+      "model": "DeletionImage",
       "namespace": "public"
     },
     "Generation": {
@@ -145,6 +153,53 @@
           }
         },
         "models": {
+          "AccountDeletion": {
+            "fields": {
+              "databasePurgedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "expiresAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "fields": {
+                "databasePurgedAt": {
+                  "column": "databasePurgedAt"
+                },
+                "expiresAt": {
+                  "column": "expiresAt"
+                },
+                "id": {
+                  "column": "id"
+                }
+              },
+              "namespaceId": "public",
+              "table": "AccountDeletion"
+            }
+          },
           "Asset": {
             "fields": {
               "bytes": {
@@ -370,6 +425,16 @@
                   }
                 }
               },
+              "deletionRequestedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
               "id": {
                 "nullable": false,
                 "type": {
@@ -409,7 +474,7 @@
                 }
               },
               "userId": {
-                "nullable": false,
+                "nullable": true,
                 "type": {
                   "codecId": "pg/text@1",
                   "kind": "scalar"
@@ -437,7 +502,7 @@
               },
               "user": {
                 "cardinality": "N:1",
-                "nullable": false,
+                "nullable": true,
                 "on": {
                   "localFields": [
                     "userId"
@@ -456,6 +521,9 @@
               "fields": {
                 "createdAt": {
                   "column": "createdAt"
+                },
+                "deletionRequestedAt": {
+                  "column": "deletionRequestedAt"
                 },
                 "id": {
                   "column": "id"
@@ -599,6 +667,60 @@
               "table": "CreditEntry"
             }
           },
+          "DeletionImage": {
+            "fields": {
+              "assetId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "publicId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "removedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "target": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "fields": {
+                "assetId": {
+                  "column": "assetId"
+                },
+                "publicId": {
+                  "column": "publicId"
+                },
+                "removedAt": {
+                  "column": "removedAt"
+                },
+                "target": {
+                  "column": "target"
+                }
+              },
+              "namespaceId": "public",
+              "table": "DeletionImage"
+            }
+          },
           "Generation": {
             "fields": {
               "action": {
@@ -681,6 +803,16 @@
                 "type": {
                   "codecId": "pg/text@1",
                   "kind": "scalar"
+                }
+              },
+              "providerWriteUntil": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
                 }
               },
               "sourceAssetId": {
@@ -806,6 +938,9 @@
                 },
                 "providerTaskId": {
                   "column": "providerTaskId"
+                },
+                "providerWriteUntil": {
+                  "column": "providerWriteUntil"
                 },
                 "sourceAssetId": {
                   "column": "sourceAssetId"
@@ -1052,6 +1187,16 @@
                   "codecId": "pg/text@1",
                   "kind": "scalar"
                 }
+              },
+              "personalUploadExpiresAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
               }
             },
             "relations": {},
@@ -1059,6 +1204,9 @@
               "fields": {
                 "id": {
                   "column": "id"
+                },
+                "personalUploadExpiresAt": {
+                  "column": "personalUploadExpiresAt"
                 }
               },
               "namespaceId": "public",
@@ -1074,6 +1222,39 @@
       "public": {
         "entries": {
           "table": {
+            "AccountDeletion": {
+              "columns": {
+                "databasePurgedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "expiresAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "id": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
             "Asset": {
               "checks": [
                 {
@@ -1294,11 +1475,26 @@
               ]
             },
             "Chat": {
+              "checks": [
+                {
+                  "expression": "\"organizationId\" IS NOT NULL OR \"userId\" IS NOT NULL",
+                  "name": "personal_chat_owner_required_b0908e79",
+                  "prefix": "personal_chat_owner_required"
+                }
+              ],
               "columns": {
                 "createdAt": {
                   "codecId": "pg/timestamptz-date@1",
                   "dataType": "pg/timestamptz",
                   "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "deletionRequestedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
                   "typeParams": {
                     "precision": 3
                   }
@@ -1334,7 +1530,7 @@
                 "userId": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
-                  "nullable": false
+                  "nullable": true
                 }
               },
               "foreignKeys": [
@@ -1544,6 +1740,42 @@
                 }
               ]
             },
+            "DeletionImage": {
+              "columns": {
+                "assetId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "publicId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "removedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "target": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "target",
+                  "publicId"
+                ]
+              },
+              "uniques": []
+            },
             "Generation": {
               "checks": [
                 {
@@ -1624,6 +1856,14 @@
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
                   "nullable": true
+                },
+                "providerWriteUntil": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
                 },
                 "sourceAssetId": {
                   "codecId": "pg/uuid@1",
@@ -2061,6 +2301,14 @@
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
                   "nullable": false
+                },
+                "personalUploadExpiresAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
                 }
               },
               "foreignKeys": [],
@@ -2129,7 +2377,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "efcc942bcd40dcd5f6eb0a05664bdd6948839b2bf0df5c2904d4b3b712453d1f"
+    "storageHash": "8502fcf260a9aad169e7ec33d7407c98b0c691ce1a0e6d2342b759d2781da85f"
   },
   "requiredCapabilities": [
     "conn.interactiveTransactions",

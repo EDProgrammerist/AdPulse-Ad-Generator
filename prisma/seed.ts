@@ -73,7 +73,7 @@ async function prepareChat(userId: string, sample: (typeof studioSamples)[number
         id, chatId, userId, messageId, action: "generate", sourceAssetId: photoId,
         providerInput: entry.prompt, status: job.status, idempotencyKey: `${idempotencyKey}:${jobIndex + 1}`,
         providerTaskId: null, error: job.status === "failed" ? "Couldn’t generate your ad" : null,
-        createdAt: jobTime, startedAt: job.status === "queued" ? null : jobTime, finishedAt,
+        createdAt: jobTime, startedAt: job.status === "queued" ? null : jobTime, finishedAt, providerWriteUntil: null,
       });
       if (job.status === "succeeded") {
         const result = await uploadArtwork(job.artwork, `generations/${id}`);

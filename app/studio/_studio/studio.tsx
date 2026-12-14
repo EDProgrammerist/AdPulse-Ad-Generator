@@ -8,6 +8,7 @@ import type { EditAction } from "@/lib/actions/ad-edits";
 import { studioContextHeader, studioContextKey } from "@/lib/studio/scope";
 import type { StudioUsage } from "@/lib/studio/usage";
 import { Conversation } from "./conversation";
+import { DeleteChatDialog } from "./delete-chat-dialog";
 import { ChatHistory, StudioHeader } from "./navigation";
 import { Preview } from "./results";
 import type { StudioFetch } from "./requests";
@@ -46,6 +47,7 @@ function StudioWorkspace({ chats, context, inTeam, initialUsage, studioFetch }: 
   const studio = useStudio(chats, context, inTeam, studioFetch, usage, refreshUsage);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [resizeChat, setResizeChat] = useState<string>();
+  const [deletingChat, setDeletingChat] = useState<Chat>();
   const historyButton = useRef<HTMLButtonElement>(null);
   const prompt = useRef<HTMLTextAreaElement>(null);
   const ratioPicker = useRef<HTMLDivElement>(null);
@@ -96,7 +98,7 @@ function StudioWorkspace({ chats, context, inTeam, initialUsage, studioFetch }: 
         usage={usage} refreshUsage={refreshUsage} />
       <main className={styles.layout} aria-label="AdPulse Studio">
         <ChatHistory chats={studio.chats} activeId={studio.chatId} open={historyOpen}
-          onNew={newChat} onSelect={selectChat} />
+          onNew={newChat} onSelect={selectChat} onDelete={inTeam ? undefined : setDeletingChat} />
         <Conversation messages={studio.messages} context={context} selectedId={studio.selected?.id} selectedLabel={studio.selected?.label} action={studio.action}
           prompt={studio.draft.prompt} photo={studio.photo}
           error={studio.draft.error} uploading={studio.draft.uploading} saving={studio.draft.saving} pollErrors={studio.pollErrors}
@@ -111,6 +113,12 @@ function StudioWorkspace({ chats, context, inTeam, initialUsage, studioFetch }: 
           onSelect={studio.selectVariation} onEdit={() => selectAction("edit")}
           onResize={toggleResize} onRatio={studio.resize} ratioPicker={ratioPicker} />
       </main>
+      {deletingChat && <DeleteChatDialog chat={deletingChat} studioFetch={studioFetch} onClose={() => setDeletingChat(undefined)}
+        onPending={() => studio.markDeleting(deletingChat.id)} onDeleted={() => {
+          studio.forgetChat(deletingChat.id);
+          setDeletingChat(undefined);
+          requestAnimationFrame(() => prompt.current?.focus());
+        }} />}
     </div>
   );
 }

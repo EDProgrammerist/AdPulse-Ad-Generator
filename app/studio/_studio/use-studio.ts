@@ -98,7 +98,7 @@ export function useStudio(initialChats: readonly Chat[], context: string, inTeam
     };
   }, []);
 
-  const visibleChats = usage?.fullChatHistory ? chats : chats.slice(0, standardChatHistoryLimit);
+  const visibleChats = usage?.fullChatHistory ? chats : chats.filter((chat, index) => index < standardChatHistoryLimit || chat.deletionPending);
   const chat = visibleChats.find(item => item.id === chatId);
   const messages = chat?.messages ?? [];
   const draft = drafts[chatId] ?? emptyDraft;
@@ -116,10 +116,11 @@ export function useStudio(initialChats: readonly Chat[], context: string, inTeam
     ? draft.variationCount ?? (usage.remaining >= 4 ? 4 : defaultVariationCount)
     : defaultVariationCount;
   const cost = action ? 1 : variationCount;
-  const generationBlocked = usage?.generationBlocked ?? (usage && usage.remaining < cost ? "You don’t have enough generations left for this request." : undefined);
+  const generationBlocked = chat?.deletionPending ? "Chat deletion is in progress." : usage?.generationBlocked
+    ?? (usage && usage.remaining < cost ? "You don’t have enough generations left for this request." : undefined);
   const allowance = usage && (!generationBlocked || (action ? draft.editSubmission : draft.submission));
   const canSubmit = Boolean((action ? selected : photo) && draft.prompt.trim() && draft.prompt.trim().length <= maxPromptLength
-    && allowance && !draft.saving && !draft.uploading);
+    && allowance && !chat?.deletionPending && !draft.saving && !draft.uploading);
 
   const activeMessages = messages.filter(message => message.edit ? isActiveVariation(message.edit.attempt)
     : message.variations?.some(isActiveVariation)).map(message => message.id).join(",");
@@ -189,7 +190,7 @@ export function useStudio(initialChats: readonly Chat[], context: string, inTeam
   }
 
   async function choosePhoto(file: File) {
-    if (saves.current.has(chatId)) return;
+    if (chat?.deletionPending || saves.current.has(chatId)) return;
     if (!photoFile.safeParse({ type: file.type, size: file.size }).success) {
       updateDraft({ error: "Choose a JPG, PNG or WebP photo up to 10 MB." });
       return;
@@ -292,6 +293,7 @@ export function useStudio(initialChats: readonly Chat[], context: string, inTeam
   }
 
   function selectVariation(assetId: string) {
+    if (chat?.deletionPending) return;
     const revision = (selectionRevisions.current.get(chatId) ?? 0) + 1;
     selectionRevisions.current.set(chatId, revision);
     setChats(previous => previous.map(item => item.id === chatId ? { ...item, selectedAssetId: assetId } : item));
@@ -339,6 +341,21 @@ export function useStudio(initialChats: readonly Chat[], context: string, inTeam
     },
     openChat: setChatId,
     newChat,
+    markDeleting(id: string) {
+      setChats(previous => previous.map(item => item.id === id ? { ...item, deletionPending: true } : item));
+    },
+    forgetChat(id: string) {
+      uploads.current.get(id)?.abort();
+      saves.current.get(id)?.abort();
+      setChats(previous => previous.filter(item => item.id !== id));
+      const nextId = visibleChats.find(item => item.id !== id)?.id ?? "draft";
+      setChatId(current => current === id ? nextId : current);
+      setDrafts(previous => {
+        const next = { ...previous };
+        delete next[id];
+        return next;
+      });
+    },
     selectVariation,
     resize(ratio: Ratio) {
       if (selected) setRatios(previous => ({ ...previous, [selected.id]: ratio }));

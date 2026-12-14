@@ -1,8 +1,9 @@
 import { UserButton } from "@clerk/nextjs";
+import { User } from "lucide-react";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { requireUserId } from "@/lib/auth";
-import { studioEntryPath } from "@/lib/auth-routes";
+import { profilePath, studioEntryPath } from "@/lib/auth-routes";
 import { AuthHeader } from "./_auth/auth-header";
 import styles from "./_auth/auth.module.css";
 
@@ -19,7 +20,9 @@ async function ProtectedHome() {
       <AuthHeader />
       <main className={styles.content}>
         <h1 className={styles.title}>Your AdPulse account</h1>
-        <UserButton showName />
+        <UserButton showName>
+          <UserButton.MenuItems><UserButton.Link label="My Profile" labelIcon={<User aria-hidden />} href={profilePath} /></UserButton.MenuItems>
+        </UserButton>
       </main>
     </div>
   );

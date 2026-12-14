@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { editStatus, savedEdit, type EditSubmission } from "@/lib/actions/ad-edits";
+import { deletionResult } from "@/lib/deletion-result";
 import type { Ratio } from "@/lib/data/studio/types";
 import { downloadFilename, fillStatus, previewDetails, savedHeadline, type FillRequest } from "@/lib/studio/preview";
 import { draftImagePath, savedSubmission, uploadTicket, type StudioSubmission } from "@/lib/studio/uploads";
@@ -27,6 +28,13 @@ async function writeStudio(studioFetch: StudioFetch, path: string, method: "POST
   const result: unknown = await response.json().catch(() => { throw new Error(errorMessage); });
   if (!response.ok) throw new Error(studioError.safeParse(result).data?.error ?? errorMessage);
   return result;
+}
+
+export async function deleteStudioChat(studioFetch: StudioFetch, chatId: string) {
+  const response = await studioFetch(`/api/studio/chats/${chatId}`, { method: "DELETE", signal: AbortSignal.timeout(30_000) });
+  const result: unknown = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(studioError.safeParse(result).data?.error ?? "Couldn’t delete the chat. Refresh Studio or try again.");
+  return deletionResult.parse(result);
 }
 
 export async function uploadProductPhoto(studioFetch: StudioFetch, context: string, file: File, signal: AbortSignal) {

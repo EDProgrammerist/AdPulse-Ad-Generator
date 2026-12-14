@@ -40,12 +40,13 @@ export function StudioHeader({ historyOpen, toggleHistory, historyButton, usage,
   );
 }
 
-export function ChatHistory({ chats, activeId, open, onNew, onSelect }: {
+export function ChatHistory({ chats, activeId, open, onNew, onSelect, onDelete }: {
   chats: readonly Chat[];
   activeId: string;
   open: boolean;
   onNew: () => void;
   onSelect: (id: string) => void;
+  onDelete?: (chat: Chat) => void;
 }) {
   return (
     <aside className={styles.history} id="studio-history" data-open={open} aria-label="Chat history">
@@ -58,9 +59,10 @@ export function ChatHistory({ chats, activeId, open, onNew, onSelect }: {
               <li className={styles.chatRow} key={chat.id} data-selected={chat.id === activeId}>
                 <NavItem className={styles.chatItem} aria-current={chat.id === activeId ? "true" : undefined} onClick={() => onSelect(chat.id)}>
                   <span className={styles.chatImage}>{chat.photo && <Media src={chat.photo.src} alt="" kind="tile" />}</span>
-                  <span className={styles.chatInfo}><strong>{chat.title}</strong><small>{chat.time}</small></span>
+                  <span className={styles.chatInfo}><strong>{chat.title}</strong><small>{chat.deletionPending ? "Deletion pending" : chat.time}</small></span>
                 </NavItem>
-                <IconButton label={`Chat management unavailable for ${chat.title}`} className={styles.chatMenu} disabled><Ellipsis aria-hidden /></IconButton>
+                {onDelete && <IconButton label={`${chat.deletionPending ? "Resume deletion of" : "Delete"} ${chat.title}`}
+                  className={styles.chatMenu} onClick={() => onDelete(chat)}><Ellipsis aria-hidden /></IconButton>}
               </li>
             ))}
           </ul>

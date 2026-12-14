@@ -45,23 +45,41 @@ enum CreditKind {
 
 model User {
   id String @id
+  personalUploadExpiresAt DateTime?
+}
+
+model AccountDeletion {
+  id String @id
+  databasePurgedAt DateTime?
+  expiresAt DateTime?
+}
+
+model DeletionImage {
+  target String
+  publicId String
+  assetId String?
+  removedAt DateTime?
+
+  @@id([target, publicId])
 }
 
 model Chat {
   id             Uuid @id
-  userId         String
+  userId         String?
   organizationId String?
   title          String
   selectedAssetId Uuid?
   createdAt      DateTime
   lastActivityAt DateTime
+  deletionRequestedAt DateTime?
 
-  user User @relation(fields: [userId], references: [id])
+  user User? @relation(fields: [userId], references: [id])
   selectedAsset Asset? @relation(fields: [selectedAssetId, id], references: [id, chatId])
 
   @@unique([id, userId])
   @@index([userId, lastActivityAt, id])
   @@index([organizationId, lastActivityAt, id])
+  @@check(expression: sql`"organizationId" IS NOT NULL OR "userId" IS NOT NULL`, name: "personal_chat_owner_required")
 }
 
 model Message {
@@ -129,6 +147,7 @@ model Generation {
   createdAt      DateTime
   startedAt      DateTime?
   finishedAt     DateTime?
+  providerWriteUntil DateTime?
 
   chat Chat @relation(fields: [chatId], references: [id])
   message Message? @relation(fields: [messageId, chatId], references: [id, chatId])

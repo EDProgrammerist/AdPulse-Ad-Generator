@@ -89,7 +89,7 @@ Use UUIDs for app-generated IDs, text for Clerk IDs, and `timestamptz` for event
 |---|---|---|
 | `id` | text, primary key | Clerk user ID. Create the row in the transaction that first saves the user's data. |
 
-The user row anchors ownership without duplicating account details. The account deletion design will specify any lifecycle fields it requires.
+The user row anchors ownership without duplicating account details. Its Personal upload expiry tracks when the newest signed Cloudinary upload can no longer create an image.
 
 ### Chat
 
@@ -215,7 +215,11 @@ Read chats in the active context, then load their messages, jobs, and images. Te
 
 ## 6 · Deleting an account
 
-**Open** — Decide the retention of credit entries, the Clerk deletion trigger, and the handling of in-flight work before adding deletion. The proposed flow first blocks new submissions and job starts, resolves running jobs and their credits, then retries Cloudinary cleanup until it can complete. Apply the chosen policy to the user's remaining Postgres records and Clerk identity. Keep job cleanup and account deletion distinct so ordinary maintenance preserves credit history.
+Studio lets the owner delete a Personal chat. The chat is marked for deletion before cleanup, so existing jobs can settle and new writes to that chat are rejected. Cloudinary cleanup uses the asset list and deterministic job results. After cleanup, Postgres removes the messages, assets, jobs and chat together. Its credit entries and monthly usage remain in the ledger.
+
+Account deletion checks all Clerk team memberships and requires another active admin in each team the user administers. A Postgres guard prevents competing account deletions from removing both admins and blocks new Studio writes by a departing user. Existing jobs settle through the ordinary credit and refund flow. The account waits for outstanding Personal upload signatures to expire and includes unsubmitted uploads under the user's Personal prefix.
+
+`DeletionImage` retains the verified Cloudinary asset ID and progress until the database purge commits. `AccountDeletion` keeps a digest of the user ID and the committed cleanup stage. Cleanup removes app-managed Personal images and backups first, then Personal chats, the Personal credit ledger and usage, and the thin `User` row. Team chats clear the departing creator's local `User` reference and keep their messages, images, actor attribution and team-payer credits. A Personal chat always has an owner. Clerk identity deletion runs after the Postgres cleanup commits, and a retry resumes from the recorded stage. Clerk's own self-deletion setting must be switched off so users take the AdPulse cleanup path.
 
 ## 7 · Decisions and trade-offs
 
@@ -231,7 +235,7 @@ Read chats in the active context, then load their messages, jobs, and images. Te
 
 - Confirm chat draft behavior and how users navigate branches and saved renditions.
 - Decide how long an unreferenced upload can stay in Cloudinary and how cleanup accounts for submissions still in progress.
-- Decide credit retention on account deletion. HD downloads currently deliver the full available rendition without upscaling.
+- HD downloads currently deliver the full available rendition without upscaling.
 - When approving this model, reconcile the project note that currently describes `Generation` as the credit ledger.
 - With the installed Prisma 8 versions, confirm the contract expresses the composite and partial constraints. Review the planned migration before applying it.
 - Test ownership and same-chat failures, repeated submits, two submissions racing for the last credit, a mixed-success batch, and a refund across midnight UTC at the month boundary. Audit that each counter equals its ledger total and remains explainable after job cleanup.

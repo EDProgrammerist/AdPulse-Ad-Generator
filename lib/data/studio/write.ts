@@ -9,7 +9,8 @@ import type { StudioSubmission } from "@/lib/studio/uploads";
 import { defaultVariationCount, variationSlots } from "@/lib/studio/variations";
 import { GenerationLimitError, isUniqueViolation, queueVariations, readOwnedVariations } from "./generations";
 import { messageTime, sidebarDate } from "./history";
-import { chatScope, readOwnedChat } from "./scope";
+import { lockStudioActor } from "../deletion-state";
+import { chatScope, lockStudioChat, readOwnedChat } from "./scope";
 
 type VerifiedPhoto = Pick<Scalars<Models.public_Asset>, "cloudinaryAssetId" | "publicId" | "width" | "height" | "bytes" | "format">;
 
@@ -54,6 +55,9 @@ export async function saveStudioBrief(scope: StudioScope, submission: StudioSubm
   try {
     const result = await db.transaction(async tx => {
       const { User, Chat, Asset, Message } = tx.orm.public;
+      if (submission.chatId) {
+        if (!await lockStudioChat(tx, scope, submission.chatId)) return "missing";
+      } else if (!await lockStudioActor(tx, userId)) return "missing";
       const replay = await Message.where({ userId, idempotencyKey: submission.requestId }).first();
       if (replay) return "replay";
 

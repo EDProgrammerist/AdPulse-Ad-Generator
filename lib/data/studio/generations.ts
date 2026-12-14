@@ -148,6 +148,22 @@ export function recordProviderTask(userId: string, id: string, providerTaskId: s
   return db.orm.public.Generation.where({ userId, id, status: "running", providerTaskId: null }).updateAndCount({ providerTaskId });
 }
 
+export async function reserveProviderWrite(job: GenerationRow, duration: number) {
+  const now = new Date();
+  const until = new Date(now.getTime() + duration);
+  const changed = await db.execute(db.raw.sql`
+    UPDATE "Generation" SET "providerWriteUntil" = ${until.toISOString()}::timestamptz
+    WHERE "id" = ${job.id}::uuid AND "userId" = ${job.userId} AND "status" = 'running'
+      AND ("providerWriteUntil" IS NULL OR "providerWriteUntil" <= ${now.toISOString()}::timestamptz)
+  `.affectedCount().build());
+  return changed.affectedRows ? until : null;
+}
+
+export function releaseProviderWrite(job: GenerationRow, until: Date) {
+  return db.orm.public.Generation.where({ id: job.id, userId: job.userId, providerWriteUntil: until })
+    .updateAndCount({ providerWriteUntil: null });
+}
+
 export function completeGeneration(job: GenerationRow, image: Pick<AssetRow, "cloudinaryAssetId" | "publicId" | "width" | "height" | "format" | "bytes">) {
   return db.transaction(async tx => {
     const { Asset, Chat, Generation } = tx.orm.public;

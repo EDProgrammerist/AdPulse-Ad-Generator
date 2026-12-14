@@ -199,3 +199,27 @@
   .button, .iconButton, .choice span, .navItem, .actionCard { transition: none; }
   .spinner { animation: none; }
 }
+.confirmationDialog {
+  width: min(calc(100% - var(--size-32)), var(--size-768));
+  max-inline-size: 32rem;
+  margin: auto;
+  padding: var(--size-24);
+  border: var(--size-1) solid var(--outline);
+  border-radius: var(--radius-panel);
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font: var(--weight-regular) var(--size-16) / 1.5 var(--font-ui);
+  box-shadow: var(--shadow-popover);
+}
+
+.confirmationDialog::backdrop { background: color-mix(in srgb, var(--color-ink) 48%, transparent); }
+.confirmationDialog h2 { font: var(--weight-bold) var(--size-28) / 1.15 var(--font-angular); }
+.confirmationDialog p { margin-block-start: var(--size-12); }
+
+.confirmationActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--size-12);
+  margin-block-start: var(--size-20);
+}

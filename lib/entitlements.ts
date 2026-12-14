@@ -21,17 +21,19 @@ const subscription = z.object({
     }).nullable(),
   })),
 });
+const nextPayment = z.object({ date: z.int().positive().max(8_640_000_000_000_000) });
 
 export type StudioAccess = Omit<StudioUsage, "remaining"> & {
   scope: StudioScope;
   monthlyGenerations: number;
+  nextPaymentDate: number | null;
 };
 
 export async function withClerkTimeout<T>(request: Promise<T>): Promise<T> {
   let timeout: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([request, new Promise<never>((_, reject) => {
-      timeout = setTimeout(() => reject(new Error("Clerk billing request timed out.")), 5_000);
+      timeout = setTimeout(() => reject(new Error("Clerk request timed out.")), 5_000);
     })]);
   } finally {
     clearTimeout(timeout);
@@ -74,6 +76,7 @@ export async function readStudioAccess(scope: StudioScope): Promise<StudioAccess
       plan: organizationId && !active ? "Team unpaid" : plan.name,
       scope: { ...scope, historyLimit: fullChatHistory ? undefined : standardChatHistoryLimit },
       monthlyGenerations: generationBlocked ? 0 : plan.monthlyGenerations,
+      nextPaymentDate: active?.status === "active" ? nextPayment.safeParse(data?.nextPayment).data?.date ?? null : null,
       variationsPerRequest: features.has(planFeatures.fourVariations) ? plan.variationsPerRequest : plans.free.variationsPerRequest,
       hdDownloads: features.has(planFeatures.hdDownloads),
       fullChatHistory,

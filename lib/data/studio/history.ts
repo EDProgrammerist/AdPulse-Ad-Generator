@@ -8,7 +8,7 @@ import { studioContextKey, type StudioScope } from "@/lib/studio/scope";
 import { savedImagePath } from "@/lib/studio/uploads";
 import { readAttempt, variationSnapshot } from "./generations";
 import { editSnapshot } from "./edits";
-import { listStudioChats, readOwnedChat } from "./scope";
+import { chatScope, listStudioChats, readOwnedChat } from "./scope";
 import type { Chat as StudioChat, Message as StudioMessage, ProductPhoto } from "./types";
 
 type AssetRow = Scalars<Models.public_Asset>;
@@ -52,7 +52,10 @@ export async function readStudioChats(scope: StudioScope): Promise<StudioChat[]>
   const { userId, organizationId } = scope;
   const context = studioContextKey(scope);
   const { Message, Asset, Generation } = db.orm.public;
-  const chats = await listStudioChats(scope, db).all();
+  const recent = await listStudioChats(scope, db).all();
+  const pending = organizationId === null && scope.historyLimit !== undefined
+    ? await db.orm.public.Chat.where(chatScope(scope)).where(chat => chat.deletionRequestedAt.isNotNull()).all() : [];
+  const chats = [...recent, ...pending.filter(chat => !recent.some(item => item.id === chat.id))];
   if (!chats.length) return [];
 
   const chatIds = chats.map(chat => chat.id);
@@ -98,7 +101,7 @@ export async function readStudioChats(scope: StudioScope): Promise<StudioChat[]>
       }
       return [entry, ...cards];
     });
-    return { id: chat.id, title: chat.title, time: sidebarDate.format(chat.lastActivityAt), photo,
+    return { id: chat.id, title: chat.title, time: sidebarDate.format(chat.lastActivityAt), photo, deletionPending: Boolean(chat.deletionRequestedAt),
       selectedAssetId: chat.selectedAssetId ?? undefined, messages: transcript };
   });
 }

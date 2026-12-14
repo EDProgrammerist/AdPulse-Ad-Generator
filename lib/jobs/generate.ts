@@ -3,13 +3,15 @@ import { CloudinaryError } from "@/lib/cloudinary/assets";
 import { findFilledImage, readFillSize, startFill } from "@/lib/cloudinary/fill";
 import { checkGeneration, findGeneratedImage, GenerationRejected, startGeneration, storeGeneratedImage } from "@/lib/cloudinary/generation";
 import { claimGeneration, completeGeneration, failGeneration, studioAttempt, readGeneration,
-  recordProviderTask, type GenerationRow } from "@/lib/data/studio/generations";
+  recordProviderTask, releaseProviderWrite, reserveProviderWrite, type GenerationRow } from "@/lib/data/studio/generations";
 import { db } from "@/prisma/db";
 
 const pollInterval = 2_000;
 const generationDeadline = 4 * 60_000;
 const fillDeadline = 90_000;
 const recoveryDelay = 60_000;
+const fillWriteWindow = 5 * 60_000;
+const uploadWriteWindow = 60_000;
 const active = new Set<string>();
 
 function deadlineFor(job: GenerationRow) {
@@ -30,10 +32,16 @@ async function startOwnedGeneration(job: GenerationRow) {
     await failGeneration(userId, id, "The source image is unavailable. Choose another image.");
     return;
   }
+  let writeUntil: Date | null = null;
   try {
     if (action === "fill") {
+      writeUntil = await reserveProviderWrite(job, fillWriteWindow);
+      if (!writeUntil) return;
       const image = await startFill(id, photo, readFillSize(providerInput));
-      if (image) await completeGeneration(job, image);
+      if (image) {
+        await completeGeneration(job, image);
+        await releaseProviderWrite(job, writeUntil);
+      }
       return;
     }
     const task = await startGeneration(providerInput, photo.cloudinaryAssetId);
@@ -42,6 +50,7 @@ async function startOwnedGeneration(job: GenerationRow) {
     logFailure("Could not start Cloudinary generation", id, error);
     if (error instanceof GenerationRejected) {
       await failGeneration(userId, id, "Cloudinary couldn’t start this request. Try again.");
+      if (writeUntil) await releaseProviderWrite(job, writeUntil);
     }
   }
 }
@@ -56,6 +65,7 @@ async function settleGeneration(job: GenerationRow) {
     const image = await findFilledImage(id, readFillSize(providerInput));
     if (!image) return false;
     await completeGeneration(job, image);
+    if (job.providerWriteUntil) await releaseProviderWrite(job, job.providerWriteUntil);
     return true;
   }
   if (providerTaskId) {
@@ -65,8 +75,15 @@ async function settleGeneration(job: GenerationRow) {
       return true;
     }
     if (task.status === "completed") {
-      const stored = await findGeneratedImage(id) ?? await storeGeneratedImage(id, task.url);
-      await completeGeneration(job, stored);
+      const stored = await findGeneratedImage(id);
+      if (stored) await completeGeneration(job, stored);
+      else {
+        const writeUntil = await reserveProviderWrite(job, uploadWriteWindow);
+        if (!writeUntil) return false;
+        const image = await storeGeneratedImage(id, task.url);
+        await completeGeneration(job, image);
+        await releaseProviderWrite(job, writeUntil);
+      }
       return true;
     }
   }
@@ -81,7 +98,10 @@ async function expireGeneration(job: GenerationRow) {
     logFailure("Could not reconcile the Cloudinary result", job.id, error);
     return null;
   });
-  if (stored) await completeGeneration(job, stored);
+  if (stored) {
+    await completeGeneration(job, stored);
+    if (job.action === "fill" && job.providerWriteUntil) await releaseProviderWrite(job, job.providerWriteUntil);
+  }
   else await failGeneration(job.userId, job.id, "This request took too long. Try again.");
 }
 

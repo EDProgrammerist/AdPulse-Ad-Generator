@@ -291,3 +291,4 @@
   .preview > .variations { margin-inline: var(--size-4); }
   .variations { gap: var(--size-12); }
 }
+.deleteChat { color: var(--color-error); }

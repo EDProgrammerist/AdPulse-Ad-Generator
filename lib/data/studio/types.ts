@@ -31,6 +31,7 @@ export type Message = {
 };
 
 export type Chat = {
+  deletionPending?: boolean;
   id: string;
   title: string;
   time: string;

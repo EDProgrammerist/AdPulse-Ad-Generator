@@ -1,5 +1,6 @@
 import type { StudioScope } from "@/lib/studio/scope";
 import { db } from "@/prisma/db";
+import { lockStudioActor } from "../deletion-state";
 import type { Transaction } from "./generations";
 
 export function chatScope({ userId, organizationId }: StudioScope) {
@@ -25,12 +26,14 @@ export async function readMessageChat(scope: StudioScope, id: string) {
 }
 
 export async function lockStudioChat(tx: Transaction, scope: StudioScope, chatId: string) {
+  if (!await lockStudioActor(tx, scope.userId)) return false;
   if (scope.historyLimit !== undefined && !await readOwnedChat(scope, chatId, tx)) return false;
   const organization = scope.organizationId ?? "";
   const lock = await tx.execute(db.raw.sql`
     UPDATE "Chat" SET "lastActivityAt" = "lastActivityAt" WHERE "id" = ${chatId}::uuid
       AND "organizationId" IS NOT DISTINCT FROM NULLIF(${organization}::text, '')
       AND (${organization}::text <> '' OR "userId" = ${scope.userId})
+      AND "deletionRequestedAt" IS NULL
   `.affectedCount().build());
   return lock.affectedRows === 1;
 }

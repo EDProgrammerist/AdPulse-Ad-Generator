@@ -4,7 +4,7 @@ import { studioPayerId, type StudioScope } from "@/lib/studio/scope";
 import { db } from "@/prisma/db";
 import { attemptSnapshot, editAttemptKey, queueGenerationAttempts, readEditAttempt,
   type GenerationRow, type Transaction } from "./generations";
-import { chatScope, lockStudioChat, readMessageChat, readOwnedChat } from "./scope";
+import { chatScope, lockStudioChat, readMessageChat } from "./scope";
 
 async function hasActiveEdit(tx: Transaction, chatId: string, sourceAssetId: string, action: EditAction) {
   return Boolean(await tx.orm.public.Generation.where({ chatId, sourceAssetId, action })
@@ -89,7 +89,9 @@ export async function retryEdit(scope: StudioScope, job: GenerationRow, limit: n
 }
 
 export async function selectStudioAsset(scope: StudioScope, chatId: string, assetId: string) {
-  const { Asset, Chat } = db.orm.public;
-  if (!await readOwnedChat(scope, chatId) || !await Asset.where({ chatId, id: assetId, kind: "result" }).first()) return false;
-  return Boolean(await Chat.where({ ...chatScope(scope), id: chatId }).updateAndCount({ selectedAssetId: assetId }));
+  return db.transaction(async tx => {
+    const { Asset, Chat } = tx.orm.public;
+    if (!await lockStudioChat(tx, scope, chatId) || !await Asset.where({ chatId, id: assetId, kind: "result" }).first()) return false;
+    return Boolean(await Chat.where({ ...chatScope(scope), id: chatId }).updateAndCount({ selectedAssetId: assetId }));
+  });
 }

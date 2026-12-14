@@ -45,7 +45,7 @@ export function imageMetadata(asset: z.infer<typeof assetMetadata>) {
   };
 }
 
-function uploadsFolder({ userId, organizationId }: StudioScope) {
+export function uploadsFolder({ userId, organizationId }: StudioScope) {
   const owner = createHash("sha256").update(organizationId ? JSON.stringify([organizationId, userId]) : userId).digest("hex");
   return `uploads/${owner}`;
 }
@@ -54,7 +54,7 @@ export function uploadPublicId(scope: StudioScope, id: string) {
   return `${uploadsFolder(scope)}/${id}`;
 }
 
-export function signPhotoUpload(scope: StudioScope) {
+export function signPhotoUpload(scope: StudioScope, issuedAt: Date) {
   const { cloudName } = cloudinaryConfig();
   const id = randomUUID();
   const parameters = {
@@ -62,7 +62,7 @@ export function signPhotoUpload(scope: StudioScope) {
     asset_folder: uploadsFolder(scope),
     overwrite: "false",
     public_id: uploadPublicId(scope, id),
-    timestamp: Math.floor(Date.now() / 1000).toString(),
+    timestamp: Math.floor(issuedAt.getTime() / 1000).toString(),
     type: "authenticated",
   };
   return {
