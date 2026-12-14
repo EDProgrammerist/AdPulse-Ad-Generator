@@ -3,7 +3,7 @@ import { z } from "zod";
 import { maxPhotoBytes, photoFormat } from "../studio/uploads";
 import type { StudioScope } from "../studio/scope";
 
-const assetMetadata = z.object({
+export const assetMetadata = z.object({
   asset_id: z.string().min(1),
   public_id: z.string().min(1),
   resource_type: z.literal("image"),
@@ -34,7 +34,7 @@ export function basicAuthorization(apiKey: string, apiSecret: string) {
   return `Basic ${Buffer.from(`${apiKey}:${apiSecret}`).toString("base64")}`;
 }
 
-function imageMetadata(asset: z.infer<typeof assetMetadata>) {
+export function imageMetadata(asset: z.infer<typeof assetMetadata>) {
   return {
     cloudinaryAssetId: asset.asset_id,
     publicId: asset.public_id,
@@ -55,7 +55,7 @@ export function uploadPublicId(scope: StudioScope, id: string) {
 }
 
 export function signPhotoUpload(scope: StudioScope) {
-  const { cloudName, apiKey, apiSecret } = cloudinaryConfig();
+  const { cloudName } = cloudinaryConfig();
   const id = randomUUID();
   const parameters = {
     allowed_formats: photoFormat.options.join(","),
@@ -65,14 +65,19 @@ export function signPhotoUpload(scope: StudioScope) {
     timestamp: Math.floor(Date.now() / 1000).toString(),
     type: "authenticated",
   };
-  const signed = Object.entries(parameters).sort(([left], [right]) => left.localeCompare(right))
-    .map(([key, value]) => `${key}=${value}`).join("&");
-  const signature = createHash("sha256").update(signed + apiSecret).digest("hex");
   return {
     id,
     endpoint: `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`,
-    fields: { ...parameters, api_key: apiKey, signature },
+    fields: signCloudinaryParameters(parameters),
   };
+}
+
+export function signCloudinaryParameters<Parameters extends Record<string, string>>(parameters: Parameters) {
+  const { apiKey, apiSecret } = cloudinaryConfig();
+  const signed = Object.entries(parameters).sort(([left], [right]) => left.localeCompare(right))
+    .map(([key, value]) => `${key}=${value}`).join("&");
+  const signature = createHash("sha256").update(signed + apiSecret).digest("hex");
+  return { ...parameters, api_key: apiKey, signature };
 }
 
 export async function readAuthenticatedImage(publicId: string) {
@@ -137,8 +142,21 @@ export async function uploadPrivateImage(file: File | string, publicId: string) 
 }
 
 export function authenticatedImageUrl(publicId: string, format: string) {
+  const path = `${deliveryPublicId(publicId)}.${photoFormat.parse(format)}`;
+  return signedImageUrl(path, `v1/${path}`);
+}
+
+export function authenticatedRenditionUrl(publicId: string, transformation: string) {
+  const path = deliveryPublicId(publicId);
+  return signedImageUrl(`${transformation}/${path}`, `${transformation}/v1/${path}`);
+}
+
+function deliveryPublicId(publicId: string) {
+  return publicId.split("/").map(encodeURIComponent).join("/");
+}
+
+function signedImageUrl(signaturePath: string, deliveryPath: string) {
   const { cloudName, apiSecret } = cloudinaryConfig();
-  const path = `${publicId.split("/").map(encodeURIComponent).join("/")}.${photoFormat.parse(format)}`;
-  const signature = createHash("sha256").update(path + apiSecret).digest("base64url").slice(0, 8);
-  return `https://res.cloudinary.com/${cloudName}/image/authenticated/s--${signature}--/v1/${path}`;
+  const signature = createHash("sha256").update(signaturePath + apiSecret).digest("base64url").slice(0, 8);
+  return `https://res.cloudinary.com/${cloudName}/image/authenticated/s--${signature}--/${deliveryPath}`;
 }

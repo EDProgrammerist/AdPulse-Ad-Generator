@@ -4,6 +4,7 @@ import type { EditSubmission } from "@/lib/actions/ad-edits";
 import { readOwnedEdit, retryEdit, saveEdit, selectStudioAsset } from "@/lib/data/studio/edits";
 import { claimGeneration, completeGeneration, failGeneration, GenerationLimitError, queueVariations,
   readGeneration, readOwnedGeneration, readOwnedVariations, retryVariation } from "@/lib/data/studio/generations";
+import { readFilledImage, readFillJob, readPreviewSource, reserveFill, saveHeadline } from "@/lib/data/studio/preview";
 import { readOwnedChat } from "@/lib/data/studio/scope";
 import { runGenerationJobs } from "@/lib/jobs/generate";
 import { variationSlots } from "@/lib/studio/variations";
@@ -73,7 +74,60 @@ async function checkTeamJobs(personalChatId: string, personalOwnerId: string, pe
   assert.deepEqual(charges.map(entry => [entry.kind, entry.userId]), [["charge", retry.userId]]);
   const child = await saveFixtureResult(retry.userId, retryId);
   assert.equal((await readOwnedEdit(owner, saved.messageId))?.edit.selectedAssetId, child.id);
+  await selectStudioAsset(owner, chatId, child.id);
+  await checkTeamFill(owner, teammate, otherTeam, chatId, result.id, child.id);
   console.log("Verified Personal and team isolation, teammate authorship, shared selection and one payer for a concurrent team retry.");
+}
+
+async function checkTeamFill(owner: Parameters<typeof reserveFill>[0], teammate: typeof owner, otherTeam: typeof owner,
+  chatId: string, sourceId: string, selectedId: string) {
+  const request = { requestId: randomUUID() };
+  assert.equal(await readPreviewSource(otherTeam, sourceId), null);
+  assert.equal(await saveHeadline(otherTeam, sourceId, "Out of scope"), false);
+  assert.equal((await reserveFill(otherTeam, sourceId, request, 10)).status, "missing");
+  assert.equal(await saveHeadline(owner, sourceId, "Shared headline"), true);
+  assert.equal((await readPreviewSource(teammate, sourceId))?.asset.headline, "Shared headline");
+  assert.equal(await saveHeadline(teammate, sourceId, null), true);
+  assert.equal((await readPreviewSource(owner, sourceId))?.asset.headline, null);
+
+  const [first, racing] = await Promise.all([reserveFill(owner, sourceId, request, 10),
+    reserveFill(teammate, sourceId, { requestId: randomUUID() }, 10)]);
+  assert(first.status === "ready" && first.job && racing.status === "ready" && racing.job);
+  assert.equal(first.job.id, racing.job.id);
+  const winningJob = first.job;
+  const replay = await reserveFill(owner, sourceId, request, 0);
+  assert(replay.status === "ready" && replay.job?.id === winningJob.id);
+  assert.equal(await claimGeneration(winningJob.userId, winningJob.id), 1);
+  await failGeneration(winningJob.userId, winningJob.id, "Fill fixture failure");
+  const failed = await readFillJob(chatId, sourceId);
+  assert(failed?.status === "failed");
+  const automatic = await reserveFill(teammate, sourceId, { requestId: randomUUID() }, 10);
+  assert(automatic.status === "ready" && automatic.job?.id === failed.id);
+
+  const [retry, otherRetry] = await Promise.all([
+    reserveFill(teammate, sourceId, { requestId: randomUUID(), retryId: failed.id }, 10),
+    reserveFill(owner, sourceId, { requestId: randomUUID(), retryId: failed.id }, 10),
+  ]);
+  assert(retry.status === "ready" && retry.job && otherRetry.status === "ready" && otherRetry.job?.id === retry.job.id);
+  const job = retry.job;
+  assert.notEqual(job.id, failed.id);
+  assert.equal(job.messageId, null);
+  assert.equal(await claimGeneration(job.userId, job.id), 1);
+  await completeGeneration(job, { cloudinaryAssetId: randomUUID(), publicId: `generations/${job.id}`,
+    width: 16, height: 9, bytes: 100, format: "png" });
+  const child = await readFilledImage(job);
+  assert(child && child.parentId === sourceId);
+  assert.equal(await readPreviewSource(owner, child.id), null);
+  assert.equal((await readOwnedChat(owner, chatId))?.selectedAssetId, selectedId);
+  const reuse = await reserveFill(owner, sourceId, { requestId: randomUUID() }, 0);
+  assert(reuse.status === "ready" && reuse.job?.id === job.id && reuse.job.status === "succeeded");
+  const { CreditEntry } = db.orm.public;
+  const charges = await CreditEntry.where({ generationId: job.id }).all();
+  assert.deepEqual(charges.map(entry => [entry.kind, entry.userId]), [["charge", job.userId]]);
+  const refunds = await CreditEntry.where({ generationId: failed.id }).all();
+  assert.deepEqual(refunds.map(entry => entry.kind).sort(), ["charge", "refund"]);
+  assert.deepEqual(refunds[0].month, refunds[1].month);
+  console.log("Verified shared headline, one landscape fill under concurrent requests, explicit retry, refund, private scope and free reuse.");
 }
 
 async function checkEdits(userId: string, chatId: string, sourceAssetId: string, uploadId: string) {

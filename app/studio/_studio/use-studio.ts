@@ -294,7 +294,7 @@ export function useStudio(initialChats: readonly Chat[], context: string, inTeam
 
   return {
     chats, chatId, messages, draft, photo, previewStatus, selected, versions, canSubmit, pollErrors, retry, action,
-    selectionError: selectionErrors[chatId], ratio: ratios[chatId] ?? selectedResult?.ratio ?? "Portrait",
+    selectionError: selectionErrors[chatId], ratio: (selected && ratios[selected.id]) || selectedResult?.ratio || "Portrait",
     choosePhoto,
     cancelUpload,
     removePhoto() {
@@ -310,7 +310,7 @@ export function useStudio(initialChats: readonly Chat[], context: string, inTeam
     newChat,
     selectVariation,
     resize(ratio: Ratio) {
-      setRatios(previous => ({ ...previous, [chatId]: ratio }));
+      if (selected) setRatios(previous => ({ ...previous, [selected.id]: ratio }));
     },
     submit,
   };

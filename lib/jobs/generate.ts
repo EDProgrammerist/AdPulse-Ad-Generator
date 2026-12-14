@@ -1,5 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { CloudinaryError } from "@/lib/cloudinary/assets";
+import { findFilledImage, readFillSize, startFill } from "@/lib/cloudinary/fill";
 import { checkGeneration, findGeneratedImage, GenerationRejected, startGeneration, storeGeneratedImage } from "@/lib/cloudinary/generation";
 import { claimGeneration, completeGeneration, failGeneration, studioAttempt, readGeneration,
   recordProviderTask, type GenerationRow } from "@/lib/data/studio/generations";
@@ -7,8 +8,14 @@ import { db } from "@/prisma/db";
 
 const pollInterval = 2_000;
 const generationDeadline = 4 * 60_000;
+const fillDeadline = 90_000;
 const recoveryDelay = 60_000;
 const active = new Set<string>();
+
+function deadlineFor(job: GenerationRow) {
+  if (job.action === "fill" && job.startedAt) return job.startedAt.getTime() + fillDeadline;
+  return job.createdAt.getTime() + generationDeadline;
+}
 
 function logFailure(operation: string, id: string, error: unknown) {
   console.error(operation, { generationId: id, errorType: error instanceof Error ? error.name : "unknown",
@@ -24,6 +31,11 @@ async function startOwnedGeneration(job: GenerationRow) {
     return;
   }
   try {
+    if (action === "fill") {
+      const image = await startFill(id, photo, readFillSize(providerInput));
+      if (image) await completeGeneration(job, image);
+      return;
+    }
     const task = await startGeneration(providerInput, photo.cloudinaryAssetId);
     await recordProviderTask(userId, id, task);
   } catch (error) {
@@ -35,7 +47,17 @@ async function startOwnedGeneration(job: GenerationRow) {
 }
 
 async function settleGeneration(job: GenerationRow) {
-  const { userId, id, providerTaskId, createdAt } = job;
+  const { userId, id, providerTaskId, action, providerInput } = job;
+  if (action === "fill") {
+    if (Date.now() >= deadlineFor(job)) {
+      await expireGeneration(job);
+      return true;
+    }
+    const image = await findFilledImage(id, readFillSize(providerInput));
+    if (!image) return false;
+    await completeGeneration(job, image);
+    return true;
+  }
   if (providerTaskId) {
     const task = await checkGeneration(providerTaskId);
     if (task.status === "failed" || task.status === "invalid") {
@@ -48,13 +70,14 @@ async function settleGeneration(job: GenerationRow) {
       return true;
     }
   }
-  if (Date.now() < createdAt.getTime() + generationDeadline) return false;
+  if (Date.now() < deadlineFor(job)) return false;
   await expireGeneration(job);
   return true;
 }
 
 async function expireGeneration(job: GenerationRow) {
-  const stored = await findGeneratedImage(job.id).catch(error => {
+  const lookup = job.action === "fill" ? findFilledImage(job.id, readFillSize(job.providerInput)) : findGeneratedImage(job.id);
+  const stored = await lookup.catch(error => {
     logFailure("Could not reconcile the Cloudinary result", job.id, error);
     return null;
   });
@@ -65,11 +88,14 @@ async function expireGeneration(job: GenerationRow) {
 async function runGeneration(userId: string, id: string) {
   const initialJob = await readGeneration(userId, id);
   if (!initialJob || !studioAttempt(initialJob)) return;
-  const deadline = initialJob.createdAt.getTime() + generationDeadline;
   if (initialJob.status === "queued") {
     const claim = await claimGeneration(userId, id);
     if (!claim) return;
-    if (Date.now() < deadline) await startOwnedGeneration(initialJob);
+    if (Date.now() >= deadlineFor(initialJob)) {
+      await expireGeneration(initialJob);
+      return;
+    }
+    await startOwnedGeneration(initialJob);
   }
 
   for (;;) {
@@ -78,7 +104,7 @@ async function runGeneration(userId: string, id: string) {
     try {
       if (await settleGeneration(job)) return;
     } catch (error) {
-      if (Date.now() >= deadline) {
+      if (Date.now() >= deadlineFor(job)) {
         logFailure("Cloudinary generation did not finish", id, error);
         await expireGeneration(job);
         return;
@@ -105,7 +131,7 @@ export async function recoverGeneration(job: GenerationRow) {
   try {
     await settleGeneration(job);
   } catch (error) {
-    if (Date.now() >= job.createdAt.getTime() + generationDeadline) {
+    if (Date.now() >= deadlineFor(job)) {
       logFailure("Could not recover the Cloudinary generation", id, error);
       await expireGeneration(job);
     }

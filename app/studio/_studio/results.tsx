@@ -1,11 +1,13 @@
-import { Crop, Download, Pencil } from "lucide-react";
-import { type CSSProperties, type Ref, useState } from "react";
-import { Button, ChoiceGroup } from "@/components/ui/controls";
+import { Crop, Download, Pencil, Type } from "lucide-react";
+import { type CSSProperties, type FormEvent, type Ref, useRef, useState } from "react";
+import { Button, ChoiceGroup, Field } from "@/components/ui/controls";
 import { Barcode, Media, MediaPlaceholder, Panel, SelectableMedia } from "@/components/ui/presentation";
-import { ratioDimensions } from "@/lib/data/studio/export-image";
+import { headlineChange, maxHeadlineLength } from "@/lib/studio/preview";
 import { savedImagePath } from "@/lib/studio/uploads";
 import { type StudioVariation, variationLabel } from "@/lib/studio/variations";
 import { ratios, type Generation, type Ratio, type Variation } from "@/lib/data/studio/types";
+import type { StudioFetch } from "./requests";
+import { usePreview } from "./use-preview";
 import type { StudioVersion } from "./versions";
 import styles from "./studio.module.css";
 
@@ -80,47 +82,118 @@ export function VariationTile({ variation, label: actionLabel, selectedId, conte
   );
 }
 
-export function Preview({ selected, versions, generationStatus, ratio, resizing, downloading,
-  downloadError, selectionError, onSelect, onEdit, onResize, onRatio, onDownload, ratioPicker }: {
+export function Preview({ selected, versions, generationStatus, ratio, resizing,
+  selectionError, onSelect, onEdit, onResize, onRatio, ratioPicker, studioFetch }: {
   selected?: Variation;
   versions: readonly StudioVersion[];
   generationStatus?: Generation["status"];
   ratio: Ratio;
   resizing: boolean;
-  downloading: boolean;
-  downloadError: string;
   selectionError?: string;
   onSelect: (id: string) => void;
   onEdit: () => void;
   onResize: () => void;
   onRatio: (ratio: Ratio) => void;
-  onDownload: () => void;
   ratioPicker: Ref<HTMLDivElement>;
+  studioFetch: StudioFetch;
 }) {
-  const [width, height] = ratioDimensions[selected ? ratio : "Portrait"];
+  const preview = usePreview(selected?.id, ratio, studioFetch);
+  const { details, image } = preview;
+  const [headline, setHeadline] = useState<string>();
+  const [savingHeadline, setSavingHeadline] = useState(false);
+  const [headlineError, setHeadlineError] = useState("");
+  const headlineButton = useRef<HTMLButtonElement>(null);
   const status = generationStatus !== "succeeded" ? generationStatus : undefined;
+  const aspectRatio = ratio === "Portrait" ? `${details?.width ?? 429} / ${details?.height ?? 580}` : ratio.replace(":", " / ");
+  const landscape = selected && ratio === "16:9" ? details?.fill : undefined;
+  const landscapeFailed = landscape?.status === "failed";
+  const canStartLandscape = landscape?.status === "unrequested" || landscapeFailed;
+  const renderFailure = preview.detailsError || preview.renderError;
+  const waitingForLandscape = landscape && landscape.status !== "available";
+
+  function closeHeadline() {
+    setHeadline(undefined);
+    setHeadlineError("");
+    headlineButton.current?.focus();
+  }
+
+  async function submitHeadline(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (savingHeadline) return;
+    const change = headlineChange.safeParse({ headline });
+    if (!change.success) {
+      setHeadlineError(`Enter a headline of up to ${maxHeadlineLength} characters on one line.`);
+      return;
+    }
+    setHeadlineError("");
+    setSavingHeadline(true);
+    try {
+      await preview.save(change.data.headline);
+      closeHeadline();
+    } catch (error) {
+      setHeadlineError(error instanceof Error ? error.message : "Couldn’t save the headline.");
+    } finally {
+      setSavingHeadline(false);
+    }
+  }
+
+  function download() {
+    if (!image || savingHeadline) return;
+    const link = document.createElement("a");
+    link.href = image.url;
+    link.download = image.filename;
+    link.click();
+  }
+
   return (
     <Panel title="Ad preview" variant="frame" className={styles.preview}>
       <div className={styles.previewArtwork}>
-        <div className={styles.previewFrame} style={{ "--preview-ratio": `${width} / ${height}` } as CSSProperties}>
-          {selected
-            ? <Media src={selected.src} alt={selected.alt} kind="frame" />
-            : <MediaPlaceholder state={status ? placeholderState[status] : "empty"}>
-                {status ? statusCopy[status] : "Ad preview"}
-              </MediaPlaceholder>}
+        <div className={styles.previewFrame} style={{ "--preview-ratio": aspectRatio } as CSSProperties}>
+          {image && selected && <Media src={image.url} alt={details?.headline ? `${selected.alt}. ${details.headline}` : selected.alt} kind="frame" />}
+          {selected && !image && <MediaPlaceholder state={landscapeFailed || renderFailure ? "failed" : canStartLandscape ? "waiting" : "loading"}>
+            {landscapeFailed ? "Landscape image unavailable" : renderFailure ? "Preview unavailable" : canStartLandscape ? "16:9 preview" :
+              waitingForLandscape ? "Extending image…" : "Loading preview…"}
+          </MediaPlaceholder>}
+          {!selected && <MediaPlaceholder state={status ? placeholderState[status] : "empty"}>
+            {status ? statusCopy[status] : "Ad preview"}
+          </MediaPlaceholder>}
         </div>
         <div className={styles.previewBarcode}><Barcode vertical /></div>
       </div>
 
       <div className={styles.previewActions}>
         <Button variant="secondary" shape="field" disabled={!selected} onClick={onEdit}><Pencil aria-hidden /> EDIT</Button>
+        <Button type="button" variant="secondary" shape="field" ref={headlineButton} disabled={!details} aria-disabled={savingHeadline}
+          aria-expanded={headline !== undefined} aria-controls={headline === undefined ? undefined : "studio-headline"}
+          onClick={() => {
+            if (savingHeadline) return;
+            if (headline === undefined) setHeadline(details?.headline ?? "");
+            else closeHeadline();
+          }}>
+          <Type aria-hidden /> HEADLINE
+        </Button>
         <Button variant="secondary" shape="field" disabled={!selected} onClick={onResize}
           aria-expanded={resizing} aria-controls={resizing ? "studio-ratios" : undefined}><Crop aria-hidden /> RESIZE</Button>
-        <Button variant="action" shape="field" disabled={!selected} busy={downloading} onClick={onDownload}>
+        <Button variant="action" shape="field" disabled={!image || savingHeadline} onClick={download}>
           <Download aria-hidden /> DOWNLOAD
         </Button>
       </div>
 
+      {headline !== undefined && <form id="studio-headline" className={styles.previewForm} onSubmit={submitHeadline}
+        onKeyDown={event => {
+          if (event.key !== "Escape" || savingHeadline) return;
+          event.preventDefault();
+          closeHeadline();
+        }}>
+        <Field label="Headline" icon={<Type aria-hidden />} autoFocus value={headline} maxLength={maxHeadlineLength}
+          readOnly={savingHeadline} aria-invalid={Boolean(headlineError)} aria-describedby={headlineError ? "studio-headline-error" : undefined}
+          onChange={event => setHeadline(event.target.value)} />
+        <div className={styles.previewActions}>
+          <Button variant="secondary" shape="field" type="submit" busy={savingHeadline} disabled={savingHeadline}>Save</Button>
+          <Button variant="secondary" shape="field" type="button" disabled={savingHeadline} onClick={closeHeadline}>Cancel</Button>
+        </div>
+        {headlineError && <p id="studio-headline-error" className={styles.error} role="alert">{headlineError}</p>}
+      </form>}
       {resizing && (
         <div id="studio-ratios" ref={ratioPicker}>
           <ChoiceGroup label="Ad aspect ratio" name="studio-ratio" options={ratios} value={ratio}
@@ -130,7 +203,16 @@ export function Preview({ selected, versions, generationStatus, ratio, resizing,
             }} />
         </div>
       )}
-      {downloadError && <p className={styles.error} role="alert">{downloadError}</p>}
+      {landscapeFailed && <p className={styles.error} role="alert">{landscape.error}</p>}
+      {canStartLandscape && <Button variant="secondary" shape="field" type="button" busy={preview.startingFill}
+        disabled={preview.startingFill} onClick={preview.startLandscape}>
+        {landscapeFailed ? "Retry 16:9" : "Extend to 16:9"} · 1 generation
+      </Button>}
+      {landscape && preview.fillError && <p className={styles.error} role="alert">{preview.fillError}</p>}
+      {renderFailure && <div className={styles.previewForm}>
+        <p className={styles.error} role="alert">{renderFailure}</p>
+        <Button variant="secondary" shape="field" type="button" onClick={preview.detailsError ? preview.reloadDetails : preview.reloadImage}>Retry preview</Button>
+      </div>}
       {versions.length > 0 && <section aria-labelledby="studio-versions">
         <h3 id="studio-versions" className={styles.versionHeading}>Versions</h3>
         <ul className={styles.versionList}>

@@ -7,7 +7,7 @@ async function sweep() {
   const userId = z.string().regex(/^user_[a-zA-Z0-9]+$/).parse(process.argv[2]);
   const jobs = await db.orm.public.Generation.where({ userId })
     .where(job => job.status.in(["queued", "running"]))
-    .where(job => job.action.in(["generate", "edit", "background", "remove"]))
+    .where(job => job.action.in(["generate", "edit", "background", "remove", "fill"]))
     .orderBy(job => job.createdAt.asc()).limit(25).all();
   const ids = jobs.filter(studioAttempt).map(job => job.id);
   await runGenerationJobs(userId, ids);

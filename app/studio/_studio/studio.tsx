@@ -3,7 +3,6 @@
 import { useAuth } from "@clerk/nextjs";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/controls";
-import { exportImage } from "@/lib/data/studio/export-image";
 import type { Chat } from "@/lib/data/studio/types";
 import type { EditAction } from "@/lib/actions/ad-edits";
 import { studioContextHeader, studioContextKey } from "@/lib/studio/scope";
@@ -43,8 +42,6 @@ function StudioWorkspace({ chats, context, inTeam, studioFetch }: {
   const studio = useStudio(chats, context, inTeam, studioFetch);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [resizeChat, setResizeChat] = useState<string>();
-  const [downloadChat, setDownloadChat] = useState<string>();
-  const [exportError, setExportError] = useState<{ chatId: string; message: string }>();
   const historyButton = useRef<HTMLButtonElement>(null);
   const prompt = useRef<HTMLTextAreaElement>(null);
   const ratioPicker = useRef<HTMLDivElement>(null);
@@ -85,27 +82,6 @@ function StudioWorkspace({ chats, context, inTeam, studioFetch }: {
     prompt.current?.focus();
   }
 
-  async function download() {
-    if (!studio.selected || downloadChat) return;
-    const chatId = studio.chatId;
-    const ratio = studio.ratio;
-    setDownloadChat(chatId);
-    setExportError(undefined);
-    try {
-      const blob = await exportImage(studio.selected, ratio);
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `adpulse-${studio.selected.id}-${ratio.toLowerCase().replace(":", "x")}.png`;
-      link.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch {
-      setExportError({ chatId, message: "Couldn’t prepare the PNG. Try downloading again." });
-    } finally {
-      setDownloadChat(undefined);
-    }
-  }
-
   return (
     <div className={styles.shell} onKeyDown={event => {
       if (event.key === "Escape" && !event.defaultPrevented && event.currentTarget.contains(event.target as Node)) {
@@ -123,11 +99,10 @@ function StudioWorkspace({ chats, context, inTeam, studioFetch }: {
           onPhoto={studio.choosePhoto} onCancelUpload={studio.cancelUpload} onRemove={studio.removePhoto} onPrompt={studio.setPrompt}
           onSubmit={studio.submit} onSelect={studio.selectVariation} onRetry={studio.retry}
           onAction={selectAction} onResize={toggleResize} onNew={newChat} />
-        <Preview selected={studio.selected} versions={studio.versions} selectionError={studio.selectionError}
-          generationStatus={studio.previewStatus} ratio={studio.ratio} resizing={resizing} downloading={Boolean(downloadChat)}
-          downloadError={exportError?.chatId === studio.chatId ? exportError.message : ""}
+        <Preview key={studio.selected?.id ?? studio.chatId} selected={studio.selected} versions={studio.versions} selectionError={studio.selectionError}
+          generationStatus={studio.previewStatus} ratio={studio.ratio} resizing={resizing} studioFetch={studioFetch}
           onSelect={studio.selectVariation} onEdit={() => selectAction("edit")}
-          onResize={toggleResize} onRatio={studio.resize} onDownload={download} ratioPicker={ratioPicker} />
+          onResize={toggleResize} onRatio={studio.resize} ratioPicker={ratioPicker} />
       </main>
     </div>
   );

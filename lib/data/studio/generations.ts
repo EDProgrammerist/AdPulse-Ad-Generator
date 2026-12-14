@@ -10,7 +10,7 @@ import { lockStudioChat, readMessageChat, readOwnedChat } from "./scope";
 export type GenerationRow = Scalars<Models.public_Generation>;
 type AssetRow = Scalars<Models.public_Asset>;
 export type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
-type GenerationSource = Pick<GenerationRow, "userId" | "chatId" | "sourceAssetId" | "providerInput"> & { messageId: string };
+type GenerationSource = Pick<GenerationRow, "userId" | "chatId" | "sourceAssetId" | "providerInput" | "messageId">;
 
 export class GenerationLimitError extends Error {}
 
@@ -33,7 +33,7 @@ export function readEditAttempt(job: GenerationRow) {
 }
 
 export function studioAttempt(job: GenerationRow) {
-  return readAttempt(job) ?? readEditAttempt(job);
+  return readAttempt(job) ?? readEditAttempt(job) ?? (job.action === "fill" && job.messageId === null);
 }
 
 export function readAttempt(job: GenerationRow) {
@@ -63,7 +63,7 @@ export function attemptSnapshot(job: GenerationRow, slot: VariationSlot, attempt
   return { ...base, status: job.status };
 }
 
-export async function queueVariations(tx: Transaction, source: GenerationSource, now: Date, limit: number,
+export async function queueVariations(tx: Transaction, source: GenerationSource & { messageId: string }, now: Date, limit: number,
   slots: readonly VariationSlot[], attempt: number) {
   await queueGenerationAttempts(tx, { ...source, action: "generate" }, now, limit,
     slots.map(slot => attemptKey(source.messageId, slot, attempt)));

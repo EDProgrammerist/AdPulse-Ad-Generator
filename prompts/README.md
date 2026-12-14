@@ -11,3 +11,4 @@ One line per plan. The agent adds a line when it writes a plan and updates the s
 | 05 | [Real ad generation](05-real-ad-generation.md) | done |
 | 06 | [Ad editing and versions](06-ad-editing-and-versions.md) | done |
 | 07 | [Clerk teams](07-clerk-teams.md) | done |
+| 08 | [Preview headline, resize, and download](08-preview-headline-resize-download.md) | done |
