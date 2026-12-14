@@ -14,4 +14,4 @@ One line per plan. The agent adds a line when it writes a plan and updates the s
 | 08 | [Preview headline, resize, and download](08-preview-headline-resize-download.md) | done |
 | 09 | [Pricing page](09-pricing-page.md) | done |
 | 10 | [Workspace billing and generation allowance](10-workspace-billing.md) | done |
-| 11 | [Profile and deletion](11-profile-and-deletion.md) | approved |
+| 11 | [Profile and deletion](11-profile-and-deletion.md) | done |

@@ -1,36 +1,73 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# AdPulse
 
-## Getting Started
+![AdPulse banner showing a perfume product photo and four example ad creatives](docs/adpulse-perfume-ad-studio.png)
 
-First, run the development server:
+![Next.js](https://img.shields.io/badge/next%20js-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)
+![React](https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
+![TypeScript](https://img.shields.io/badge/TypeScript-007ACC?style=for-the-badge&logo=typescript&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white)
+![Clerk](https://img.shields.io/badge/Clerk-6C47FF?style=for-the-badge&logo=clerk&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-316192?style=for-the-badge&logo=postgresql&logoColor=white)
+![Prisma](https://img.shields.io/badge/Prisma-3982CE?style=for-the-badge&logo=Prisma&logoColor=white)
+![Cloudinary](https://img.shields.io/badge/Cloudinary-3448C5?style=for-the-badge&logo=Cloudinary&logoColor=white)
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+AdPulse is an AI product ad studio. Upload a product photo, describe the ad you want, and generate variations with Cloudinary. Refine your favorite in chat and export it in the size you need.
+
+## What you can do
+
+- **Generate ads** from a JPG, PNG, or WebP product photo and a written brief. Generate two or four variations, depending on your plan.
+- **Refine the creative** with follow-up prompts, background changes, or object removal. Return to earlier versions from the saved chat.
+- **Prepare the final image** by adding a headline and downloading a square (1:1), portrait (4:5), or wide (16:9) version.
+- **Work in Personal or Team** workspaces. Free and Pro cover personal use, while the paid Team plan gives members a shared monthly generation allowance.
+
+## Quick start
+
+You’ll need Node.js 24.11 or later in the Node 24 line, npm, a PostgreSQL 17+ database, a Clerk development instance, and a Cloudinary product environment with Image Generation enabled.
+
+```sh
+git clone https://github.com/EDProgrammerist/AdPulse-Ad-Generator.git
+cd AdPulse-Ad-Generator
+npm ci
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Copy [.env.example](.env.example) to `.env` and configure the services below.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Service | Configuration |
+| --- | --- |
+| Clerk | Set `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` from the development instance. Enable Clerk Billing for users and organizations, and enable Organizations for team workspaces. |
+| PostgreSQL | Set `DATABASE_URL` to your development database connection string. |
+| Cloudinary | Set `CLOUDINARY_URL` using your Cloudinary credentials. |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+To exercise paid checkout, configure the `pro` user plan and `team` organization plan in Clerk. Attach the `four_variations`, `hd_download`, and `full_history` features to both plans and set `NEXT_PUBLIC_CLERK_PRO_PLAN_ID` and `NEXT_PUBLIC_CLERK_TEAM_PLAN_ID`.
 
-## Learn More
+Apply the checked-in migrations to your development database and start Next.js.
 
-To learn more about Next.js, take a look at the following resources:
+```sh
+npx prisma db migrate --no-advance-ref
+npm run dev
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Open [Studio on localhost](http://localhost:3000/studio) and sign in. Studio and its API routes are currently enabled in development mode.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Project structure
 
-## Deploy on Vercel
+| Path | What lives there |
+| --- | --- |
+| [`app/`](app/) | Next.js pages, Studio UI, and route handlers |
+| [`components/ui/`](components/ui/) | Shared UI components |
+| [`lib/cloudinary/`](lib/cloudinary/) | Uploads, image generation, and signed image delivery |
+| [`lib/jobs/`](lib/jobs/) | Background generation jobs and recovery |
+| [`lib/data/`](lib/data/) | Database queries, generation reservations, and refunds |
+| [`prisma/`](prisma/) and [`migrations/`](migrations/) | Prisma 8 database contract, client, and migrations |
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+See the [data model](docs/data-model.md) and [feature plans](prompts/README.md) for implementation details.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Development checks
+
+```sh
+npm run lint
+npm run typecheck
+npm run build
+```
+
+With development services configured, `npm run check:uploads` verifies private Cloudinary uploads and `npm run check:generation-jobs` exercises job and credit behavior against PostgreSQL.

@@ -1,6 +1,6 @@
 # 11 · Profile and deletion
 
-Status: approved
+Status: done
 
 <!-- review → approved → done, or dropped. Only the user approves. -->
 
@@ -28,7 +28,7 @@ A signed-in AdPulse user can see their Personal profile, plan, monthly generatio
 - Relevant UI lives in `app/studio/_studio/`, `app/globals.css`, `components/ui/`, and `app/pricing/`. The existing chat ellipsis was disabled when planning began. [Profile reference design](../prompt-assets/adpulse-profile.png)
 - `lib/auth.ts` and `lib/studio/scope.ts` supply the signed-in user and verified tab context. `lib/entitlements.ts`, `lib/plans.ts` and `lib/data/studio/usage.ts` already implement plan and allowance reads. `lib/cloudinary/assets.ts` issues signed uploads. Chat relations and credit ownership are in `prisma/contract.prisma` and `docs/data-model.md`. Plans 04, 07, 08 and 10 cover uploads, teams, generated images and workspace billing.
 - Reviewed installed Clerk Next.js 7.15.0 and its backend and React types, Next.js 16.5.1 bundled Route Handlers and Authentication with Cache Components guides, and Prisma 8 CLI RC.43 and runtime RC.28. Clerk skills covered the Next.js session, backend methods, organizations and subscription controls. Cloudinary upload and Next.js skills covered signed assets. Prisma 8 references covered transaction and migration review.
-- Read-only Clerk MCP inspection located AdPulse's development instance. The connected configuration surface did not expose the self-deletion permission under `user_model`. Verify the user-facing setting in Clerk Dashboard before enabling the application deletion flow and turn off direct self-deletion in the target instance if enabled. A custom delete path needs to be the only user-facing path that can remove the Clerk identity. [Clerk user permissions](https://clerk.com/docs/guides/configure/auth-strategies/sign-up-sign-in-options)
+- AdPulse uses Clerk's instance-wide user permission to disable direct self-deletion. The development Clerk Frontend API reports `user_settings.actions.delete_self` as `false`. [Clerk user permissions](https://clerk.com/docs/guides/configure/auth-strategies/sign-up-sign-in-options)
 
 ## Design
 
@@ -71,7 +71,7 @@ Zero new generations. Use existing disposable fixtures or upload a small disposa
 - [x] 2. Author and review the Prisma contract and migration. Verify current rows and the full chat graph survive the migration, and verify the proposed graph purge against disposable fixtures.
 - [x] 3. Add scoped chat deletion with confirmation, settled-work gates, Cloudinary cleanup, atomic purge, and a retry path. Verify the chat list and selection update after success.
 - [x] 4. Add account deletion with Clerk reverification, membership checks, write guards, Personal asset discovery, resume behavior, and Clerk as the final service call.
-- [ ] 5. Turn off Clerk's built-in self-deletion permission in the AdPulse development instance and verify it for ordinary users. The connected configuration API does not expose the setting, and the computer-use browser host was unavailable.
+- [x] 5. Verify Clerk's built-in self-deletion permission is off in the AdPulse development instance after the owner updated it.
 
 ## Files
 
@@ -93,13 +93,13 @@ Zero new generations. Use existing disposable fixtures or upload a small disposa
 
 ## Risks and open questions
 
-- Active paid subscription deletion and a concurrent admin change made outside AdPulse were not exercised. Disposable Clerk users used the documented per-user self-deletion flag during verification. The development instance permission must still be turned off under User & authentication, User model, then User permissions. [Clerk user permissions](https://clerk.com/docs/guides/configure/auth-strategies/sign-up-sign-in-options)
+- Paid subscription deletion and concurrent admin changes made outside AdPulse remain unverified. Verification used disposable Free accounts.
 - Verify the provider completion signal for a timed-out or pending fill and the applicable Cloudinary backup settings in development before implementing final cleanup. The safety of the deletion receipt depends on completing all potentially late writes before the Cloudinary phase reports success.
 - Playwright MCP was unavailable in tool discovery during planning. During implementation use it if connected, or use an available browser and record the screenshot method.
 
 ## Result
 
-Implemented `/profile`, Personal chat deletion and account deletion. The development database applied migration `20261214T0929_profile_deletion` and Prisma reported it up to date. Existing generation-job checks and the usage-counter audit passed. The code remains uncommitted for review.
+Implemented `/profile`, Personal chat deletion and account deletion. The development database applied migration `20261214T0929_profile_deletion` and Prisma reported it up to date. Existing generation-job checks and the usage-counter audit passed. Clerk's development Frontend API confirmed built-in self-deletion is disabled. The implementation was committed and pushed as `1da8832`.
 
 Playwright verified the protected profile, Clerk account modal and Personal subscription drawer, live usage and reset, and viewport widths of 390, 768, 1024 and 1440 px. The comparison exposed wrapping in the narrow identity row and overflow in the tablet header. The narrow layout now wraps the navigation controls, leaves a wider identity column and moves the edit button below it. The browser also verified the sole-admin error, chat and Cloudinary image deletion with retained spent credits, and account deletion with team content and accounting retained.
 

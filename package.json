@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "node --max-http-header-size=32768 ./node_modules/next/dist/bin/next dev --port 3000",
     "build": "next build",
-    "start": "next start",
+    "start": "node --max-http-header-size=32768 ./node_modules/next/dist/bin/next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "check:uploads": "node scripts/check-uploads.mts",
