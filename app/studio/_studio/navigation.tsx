@@ -1,11 +1,11 @@
-import { UserButton } from "@clerk/nextjs";
-import { Bell, Box, Ellipsis, History, Plus, Tag } from "lucide-react";
+import { Box, Ellipsis, History, Plus, Tag } from "lucide-react";
 import Link from "next/link";
 import type { Ref } from "react";
 import { Badge, Button, IconButton, NavItem } from "@/components/ui/controls";
 import { Barcode, Brand, Media, Panel } from "@/components/ui/presentation";
 import { pricingPath } from "@/lib/auth-routes";
 import type { Chat } from "@/lib/data/studio/types";
+import { StudioAccountMenu } from "./account-menu";
 import styles from "./studio.module.css";
 
 export function StudioHeader({ historyOpen, toggleHistory, historyButton }: {
@@ -20,9 +20,7 @@ export function StudioHeader({ historyOpen, toggleHistory, historyButton }: {
         <Badge tone="outline"><Box aria-hidden /> STUDIO</Badge>
         <Link href={pricingPath}><Tag aria-hidden /> PRICING</Link>
       </nav>
-      <div className={styles.headerTools}>
-        <IconButton className={styles.accountBell} label="Notifications unavailable in the demo" disabled><Bell aria-hidden /></IconButton>
-      </div>
+      <StudioAccountMenu />
       <Button className={styles.chatsToggle} ref={historyButton} variant="ghost"
         aria-expanded={historyOpen} aria-controls="studio-history" onClick={toggleHistory}>
         <History aria-hidden /> Chats
@@ -56,12 +54,7 @@ export function ChatHistory({ chats, activeId, open, onNew, onSelect }: {
             ))}
           </ul>
         </div>
-        <div className={styles.historyFooter}>
-          <div className={styles.historyBarcode}><Barcode /></div>
-          <div className={styles.sidebarAccount}>
-            <UserButton showName appearance={{ elements: { userButtonTrigger: styles.accountTrigger } }} />
-          </div>
-        </div>
+        <div className={styles.historyBarcode}><Barcode /></div>
       </Panel>
     </aside>
   );

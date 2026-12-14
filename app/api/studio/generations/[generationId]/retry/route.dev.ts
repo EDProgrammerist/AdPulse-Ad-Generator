@@ -1,34 +1,35 @@
 import { z } from "zod";
-import { requireUserId } from "@/lib/auth";
+import { requireStudioScope } from "@/lib/auth";
 import { readOwnedEdit, retryEdit } from "@/lib/data/studio/edits";
-import { GenerationLimitError, readEditAttempt, readGeneration, readOwnedVariations, retryVariation } from "@/lib/data/studio/generations";
+import { GenerationLimitError, readEditAttempt, readOwnedGeneration, readOwnedVariations, retryVariation } from "@/lib/data/studio/generations";
 import { generationLimit } from "@/lib/entitlements";
-import { scheduleVariations } from "@/lib/jobs/schedule";
+import { scheduleQueuedGenerations } from "@/lib/jobs/schedule";
 import { studioResponse } from "@/lib/studio/request";
+import { matchesStudioContext } from "@/lib/studio/scope";
 
-export async function POST(_request: Request, { params }: { params: Promise<{ generationId: string }> }) {
-  const userId = await requireUserId();
+export async function POST(request: Request, { params }: { params: Promise<{ generationId: string }> }) {
+  const scope = await requireStudioScope();
   const id = z.uuid().safeParse((await params).generationId);
-  if (process.env.NODE_ENV !== "development" || !id.success) return studioResponse(null, 404);
+  if (process.env.NODE_ENV !== "development" || !id.success || !matchesStudioContext(request, scope)) return studioResponse(null, 404);
   try {
-    const job = await readGeneration(userId, id.data);
+    const job = await readOwnedGeneration(scope, id.data);
     if (!job) return studioResponse(null, 404);
     if (readEditAttempt(job)) {
-      const retry = await retryEdit(userId, job, await generationLimit());
+      const retry = await retryEdit(scope, job, await generationLimit());
       if (retry.status === "missing") return studioResponse(null, 404);
       if (retry.status === "active") return studioResponse({ error: "This action is already running on this version." }, 409);
       if (retry.status === "conflict") return studioResponse({ error: "Only failed edits can be retried." }, 409);
-      const edit = await readOwnedEdit(userId, retry.messageId);
+      const edit = await readOwnedEdit(scope, retry.messageId);
       if (!edit) throw new Error("Retried edit could not be read.");
-      scheduleVariations(userId, [edit.edit.attempt]);
+      scheduleQueuedGenerations(edit.jobs);
       return studioResponse(edit.edit, 200);
     }
-    const retry = await retryVariation(userId, id.data, await generationLimit());
+    const retry = await retryVariation(scope, job, await generationLimit());
     if (retry.status === "missing") return studioResponse(null, 404);
     if (retry.status === "conflict") return studioResponse({ error: "Only failed variations can be retried." }, 409);
-    const result = await readOwnedVariations(userId, retry.messageId);
+    const result = await readOwnedVariations(scope, retry.messageId);
     if (!result) throw new Error("Retried variation could not be read.");
-    scheduleVariations(userId, result.variations);
+    scheduleQueuedGenerations(result.jobs);
     return studioResponse(result.variations, 200);
   } catch (error) {
     if (error instanceof GenerationLimitError) {

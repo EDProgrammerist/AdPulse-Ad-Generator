@@ -8,8 +8,10 @@ const uploadResult = z.object({ public_id: z.string(), resource_type: z.literal(
 const studioStatus = z.union([studioVariations, editStatus]);
 const savedSelection = z.object({ assetId: z.uuid() });
 
-async function postStudio(path: string, payload: unknown, signal: AbortSignal, errorMessage: string) {
-  const response = await fetch(path, {
+export type StudioFetch = (path: string, init: RequestInit) => Promise<Response>;
+
+async function postStudio(studioFetch: StudioFetch, path: string, payload: unknown, signal: AbortSignal, errorMessage: string) {
+  const response = await studioFetch(path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -21,7 +23,7 @@ async function postStudio(path: string, payload: unknown, signal: AbortSignal, e
   return result;
 }
 
-export async function uploadProductPhoto(file: File, signal: AbortSignal) {
+export async function uploadProductPhoto(studioFetch: StudioFetch, context: string, file: File, signal: AbortSignal) {
   try {
     const bitmap = await createImageBitmap(file);
     bitmap.close();
@@ -29,7 +31,7 @@ export async function uploadProductPhoto(file: File, signal: AbortSignal) {
     throw new Error("This photo couldn’t be opened. Choose another photo.");
   }
   const failure = "Couldn’t upload the photo. Choose it again to retry.";
-  const ticket = uploadTicket.safeParse(await postStudio("/api/studio/uploads", {
+  const ticket = uploadTicket.safeParse(await postStudio(studioFetch, "/api/studio/uploads", {
     type: file.type,
     size: file.size,
   }, signal, failure));
@@ -49,19 +51,19 @@ export async function uploadProductPhoto(file: File, signal: AbortSignal) {
   const result = uploadResult.safeParse(await response.json().catch(() => null));
   if (!result.success || result.data.public_id !== fields.public_id) throw new Error(failure);
 
-  return { id, src: draftImagePath(id), name: file.name, alt: "Uploaded product photo" };
+  return { id, src: draftImagePath(id, context), name: file.name, alt: "Uploaded product photo" };
 }
 
-export async function submitStudioBrief(submission: StudioSubmission, signal: AbortSignal) {
+export async function submitStudioBrief(studioFetch: StudioFetch, submission: StudioSubmission, signal: AbortSignal) {
   const failure = "Couldn’t save your chat. Try again.";
-  const saved = savedSubmission.safeParse(await postStudio("/api/studio/briefs", submission, signal, failure));
+  const saved = savedSubmission.safeParse(await postStudio(studioFetch, "/api/studio/briefs", submission, signal, failure));
   if (!saved.success) throw new Error(failure);
   return saved.data;
 }
 
-export async function readVariations(messageId: string, signal: AbortSignal) {
+export async function readVariations(studioFetch: StudioFetch, messageId: string, signal: AbortSignal) {
   const failure = "Couldn’t update image status. Reconnecting…";
-  const response = await fetch(`/api/studio/briefs/${messageId}`, {
+  const response = await studioFetch(`/api/studio/briefs/${messageId}`, {
     cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]),
   }).catch(() => { throw new Error(failure); });
   const result = studioStatus.safeParse(response.ok ? await response.json().catch(() => null) : null);
@@ -69,22 +71,22 @@ export async function readVariations(messageId: string, signal: AbortSignal) {
   return result.data;
 }
 
-export async function retryVariation(attemptId: string, signal: AbortSignal) {
+export async function retryVariation(studioFetch: StudioFetch, attemptId: string, signal: AbortSignal) {
   const failure = "Couldn’t retry this request. Try again.";
-  const result = studioStatus.safeParse(await postStudio(`/api/studio/generations/${attemptId}/retry`, {}, signal, failure));
+  const result = studioStatus.safeParse(await postStudio(studioFetch, `/api/studio/generations/${attemptId}/retry`, {}, signal, failure));
   if (!result.success) throw new Error(failure);
   return result.data;
 }
 
-export async function submitStudioEdit(submission: EditSubmission, signal: AbortSignal) {
+export async function submitStudioEdit(studioFetch: StudioFetch, submission: EditSubmission, signal: AbortSignal) {
   const failure = "Couldn’t save the edit. Try again.";
-  const result = savedEdit.safeParse(await postStudio("/api/studio/edits", submission, signal, failure));
+  const result = savedEdit.safeParse(await postStudio(studioFetch, "/api/studio/edits", submission, signal, failure));
   if (!result.success) throw new Error(failure);
   return result.data;
 }
 
-export async function saveSelection(chatId: string, assetId: string, signal: AbortSignal) {
+export async function saveSelection(studioFetch: StudioFetch, chatId: string, assetId: string, signal: AbortSignal) {
   const failure = "Couldn’t save the selected version. Select it again to retry.";
-  const result = savedSelection.safeParse(await postStudio("/api/studio/selection", { chatId, assetId }, signal, failure));
+  const result = savedSelection.safeParse(await postStudio(studioFetch, "/api/studio/selection", { chatId, assetId }, signal, failure));
   if (!result.success || result.data.assetId !== assetId) throw new Error(failure);
 }

@@ -10,8 +10,9 @@ import styles from "./studio.module.css";
 
 const actionIcons = { edit: Pencil, background: Image, remove: Eraser };
 
-function ChatMessage({ message, selectedId, showPhoto, pollError, onSelect, onRetry }: {
+function ChatMessage({ message, context, selectedId, showPhoto, pollError, onSelect, onRetry }: {
   message: Message;
+  context: string;
   selectedId?: string;
   showPhoto: boolean;
   pollError?: string;
@@ -33,7 +34,9 @@ function ChatMessage({ message, selectedId, showPhoto, pollError, onSelect, onRe
       </span>
       <div className={styles.messageBody}>
         <div className={styles.bubble}>
-          <span className="sr-only">{message.role === "user" ? "You: " : "AdPulse: "}</span>
+          {message.author
+            ? <strong className={styles.messageAuthor}>{message.author}</strong>
+            : <span className="sr-only">{message.role === "user" ? "You: " : "AdPulse: "}</span>}
           {showPhoto && message.photo && (
             <span className={styles.chatImage}><Media src={message.photo.src} alt={message.photo.alt} kind="tile" /></span>
           )}
@@ -43,11 +46,11 @@ function ChatMessage({ message, selectedId, showPhoto, pollError, onSelect, onRe
         {generation?.status === "succeeded" && <VariationStrip variations={generation.variations}
           label={`Conversation variations at ${message.time}`} selectedId={selectedId} onSelect={onSelect} />}
         {message.variations && <div className={styles.liveVariations} role="group" aria-label="Ad variations">
-          {message.variations.map(variation => <VariationTile key={variation.attemptId} variation={variation}
+          {message.variations.map(variation => <VariationTile key={variation.attemptId} variation={variation} context={context}
             selectedId={selectedId} onSelect={onSelect} onRetry={id => onRetry(message.id, id)} />)}
         </div>}
         {message.edit && <div className={styles.liveVariations}>
-          <VariationTile key={message.edit.attempt.attemptId} variation={message.edit.attempt}
+          <VariationTile key={message.edit.attempt.attemptId} variation={message.edit.attempt} context={context}
             label={editDetails[message.edit.action].label} selectedId={selectedId} onSelect={onSelect}
             onRetry={id => onRetry(message.id, id)} />
         </div>}
@@ -57,10 +60,11 @@ function ChatMessage({ message, selectedId, showPhoto, pollError, onSelect, onRe
   );
 }
 
-export function Conversation({ messages, selectedId, selectedLabel, action, prompt, photo, error, uploading, saving, pollErrors,
+export function Conversation({ messages, context, selectedId, selectedLabel, action, prompt, photo, error, uploading, saving, pollErrors,
   canSubmit, resizing, promptRef, onPhoto, onCancelUpload, onRemove, onPrompt, onSubmit, onSelect,
   onRetry, onAction, onResize, onNew }: {
   messages: readonly Message[];
+  context: string;
   selectedId?: string;
   selectedLabel?: string;
   action?: EditAction;
@@ -99,7 +103,7 @@ export function Conversation({ messages, selectedId, selectedLabel, action, prom
       <div className={styles.generatorBadge}><Badge tone="neutral"><Zap aria-hidden /> AI PRODUCT AD GENERATOR</Badge></div>
       {!empty && (
         <ol className={styles.transcript} aria-label="Conversation messages">
-          {messages.map((message, index) => <ChatMessage key={message.id} message={message} selectedId={selectedId}
+          {messages.map((message, index) => <ChatMessage key={message.id} message={message} context={context} selectedId={selectedId}
             showPhoto={Boolean(message.photo && message.photo.id !== photo?.id
               && message.photo.id !== messages[index - 1]?.photo?.id)} pollError={pollErrors[message.id]}
             onSelect={onSelect} onRetry={onRetry} />)}

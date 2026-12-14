@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { maxPhotoBytes, photoFormat } from "../studio/uploads";
+import type { StudioScope } from "../studio/scope";
 
 const assetMetadata = z.object({
   asset_id: z.string().min(1),
@@ -44,23 +45,23 @@ function imageMetadata(asset: z.infer<typeof assetMetadata>) {
   };
 }
 
-function uploadsFolder(userId: string) {
-  const owner = createHash("sha256").update(userId).digest("hex");
+function uploadsFolder({ userId, organizationId }: StudioScope) {
+  const owner = createHash("sha256").update(organizationId ? JSON.stringify([organizationId, userId]) : userId).digest("hex");
   return `uploads/${owner}`;
 }
 
-export function uploadPublicId(userId: string, id: string) {
-  return `${uploadsFolder(userId)}/${id}`;
+export function uploadPublicId(scope: StudioScope, id: string) {
+  return `${uploadsFolder(scope)}/${id}`;
 }
 
-export function signPhotoUpload(userId: string) {
+export function signPhotoUpload(scope: StudioScope) {
   const { cloudName, apiKey, apiSecret } = cloudinaryConfig();
   const id = randomUUID();
   const parameters = {
     allowed_formats: photoFormat.options.join(","),
-    asset_folder: uploadsFolder(userId),
+    asset_folder: uploadsFolder(scope),
     overwrite: "false",
-    public_id: uploadPublicId(userId, id),
+    public_id: uploadPublicId(scope, id),
     timestamp: Math.floor(Date.now() / 1000).toString(),
     type: "authenticated",
   };
@@ -99,9 +100,9 @@ export async function readStoredImage(publicId: string) {
   }
 }
 
-export async function readPendingPhoto(userId: string, id: string) {
-  const asset = await readAuthenticatedImage(uploadPublicId(userId, id));
-  return asset?.folder === uploadsFolder(userId) ? asset : null;
+export async function readPendingPhoto(scope: StudioScope, id: string) {
+  const asset = await readAuthenticatedImage(uploadPublicId(scope, id));
+  return asset?.folder === uploadsFolder(scope) ? asset : null;
 }
 
 export async function uploadAuthenticatedImage(file: File, publicId: string) {

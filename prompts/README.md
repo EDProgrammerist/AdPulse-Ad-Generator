@@ -10,3 +10,4 @@ One line per plan. The agent adds a line when it writes a plan and updates the s
 | 04 | [Private product photo uploads](04-private-product-photo-uploads.md) | done |
 | 05 | [Real ad generation](05-real-ad-generation.md) | done |
 | 06 | [Ad editing and versions](06-ad-editing-and-versions.md) | done |
+| 07 | [Clerk teams](07-clerk-teams.md) | done |

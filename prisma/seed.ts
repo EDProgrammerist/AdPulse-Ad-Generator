@@ -83,7 +83,7 @@ async function prepareChat(userId: string, sample: (typeof studioSamples)[number
     }
   }
 
-  const chat = { id: chatId, userId, title: sample.title, createdAt, lastActivityAt, selectedAssetId: null };
+  const chat = { id: chatId, userId, organizationId: null, title: sample.title, createdAt, lastActivityAt, selectedAssetId: null };
   return { chat, messages, assets, jobs };
 }
 
@@ -96,7 +96,7 @@ async function seed() {
   await confirmDevelopmentUser(userId);
   const pending: Awaited<ReturnType<typeof prepareChat>>[] = [];
   for (const sample of studioSamples) {
-    const existing = await db.orm.public.Chat.where({ id: seedId(userId, sample.photo), userId }).first();
+    const existing = await db.orm.public.Chat.where({ id: seedId(userId, sample.photo), userId, organizationId: null }).first();
     if (!existing) pending.push(await prepareChat(userId, sample));
   }
   if (!pending.length) {
@@ -109,7 +109,7 @@ async function seed() {
     await User.upsert({ create: { id: userId }, update: { id: userId } });
     let count = 0;
     for (const { chat, messages, assets, jobs } of pending) {
-      if (await Chat.where({ id: chat.id, userId }).first()) continue;
+      if (await Chat.where({ id: chat.id, userId, organizationId: null }).first()) continue;
       await Chat.create(chat);
       for (const asset of assets) if (asset.kind === "upload") await Asset.create(asset);
       for (const message of messages) await Message.create(message);
@@ -117,7 +117,7 @@ async function seed() {
       const results = assets.filter(asset => asset.kind === "result");
       for (const asset of results) await Asset.create(asset);
       if (results[0] && jobs.at(-1)?.status === "succeeded") {
-        await Chat.where({ id: chat.id, userId }).update({ selectedAssetId: results[0].id });
+        await Chat.where({ id: chat.id, userId, organizationId: null }).update({ selectedAssetId: results[0].id });
       }
       count++;
     }

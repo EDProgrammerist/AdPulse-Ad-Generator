@@ -50,6 +50,7 @@ model User {
 model Chat {
   id             Uuid @id
   userId         String
+  organizationId String?
   title          String
   selectedAssetId Uuid?
   createdAt      DateTime
@@ -60,6 +61,7 @@ model Chat {
 
   @@unique([id, userId])
   @@index([userId, lastActivityAt, id])
+  @@index([organizationId, lastActivityAt, id])
 }
 
 model Message {
@@ -74,7 +76,7 @@ model Message {
   idempotencyKey String?
   createdAt      DateTime
 
-  chat Chat @relation(fields: [chatId, userId], references: [id, userId])
+  chat Chat @relation(fields: [chatId], references: [id])
   photoAsset Asset? @relation(fields: [photoAssetId, chatId], references: [id, chatId])
   sourceAsset Asset? @relation(fields: [sourceAssetId, chatId], references: [id, chatId])
 
@@ -103,7 +105,7 @@ model Asset {
   headline          String?
   createdAt         DateTime
 
-  chat Chat @relation(fields: [chatId, userId], references: [id, userId])
+  chat Chat @relation(fields: [chatId], references: [id])
   parent Asset? @relation(fields: [parentId, chatId], references: [id, chatId])
   generation Generation? @relation(fields: [generationId, chatId], references: [id, chatId])
 
@@ -128,12 +130,12 @@ model Generation {
   startedAt      DateTime?
   finishedAt     DateTime?
 
-  chat Chat @relation(fields: [chatId, userId], references: [id, userId])
+  chat Chat @relation(fields: [chatId], references: [id])
   message Message? @relation(fields: [messageId, chatId], references: [id, chatId])
   sourceAsset Asset @relation(fields: [sourceAssetId, chatId], references: [id, chatId])
 
   @@unique([id, chatId])
-  @@unique([userId, idempotencyKey])
+  @@unique([chatId, idempotencyKey])
   @@index([messageId])
   @@index([createdAt, id], where: sql`status IN ('queued', 'running')`, name: "generation_active_by_time")
   @@index([sourceAssetId, action], unique: true, where: sql`action = 'fill' AND status IN ('queued', 'running', 'succeeded')`, name: "generation_fill_once")

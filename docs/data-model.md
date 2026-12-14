@@ -1,8 +1,6 @@
 # AdPulse data model
 
-**Status** — Design draft for review. This document describes the first persistent Studio. The current Studio still uses sample data.
-
-AdPulse saves enough to reopen a conversation, find its images, resume unfinished work, and explain every credit charge and refund. Clerk owns identity and plan membership. Cloudinary owns the image files. Postgres owns the conversations, image references, job state, and credit history.
+AdPulse saves conversations, images, jobs, and credit history in Postgres. Clerk owns identity, team membership, and personal plans. Cloudinary owns the image files.
 
 ## 1 · What the app remembers
 
@@ -10,8 +8,8 @@ AdPulse saves enough to reopen a conversation, find its images, resume unfinishe
 |---|---|---|
 | Identity and sessions | Clerk | AdPulse creates a local `User` with the Clerk ID on the first saved action. |
 | Free or Pro membership and features | Clerk Billing | Read entitlements when accepting paid work. |
-| Conversations | `Chat` | Keep the owner, title, latest submission time, and selected image. |
-| Submitted prompts, paid actions, and substantive replies | `Message` | Read in order when opening the chat. Derive progress text from job status. |
+| Conversations | `Chat` | Keep the creator, owning context, title, latest submission time, and selected image. |
+| Submitted prompts, paid actions, and substantive replies | `Message` | Read in order and show each sender in team chats. Derive progress text from job status. |
 | Uploaded photos, generated ads, and edited images | `Asset` and Cloudinary | Keep storage IDs, image metadata, and ancestry in Postgres. Keep pixels in Cloudinary. |
 | Work in progress and its outcome | `Generation` | Track one job per image, including its exact input, status, and recovery details. |
 | Credit charges and refunds | `CreditEntry` | Append one entry per event and retain its job reference through operational cleanup. |
@@ -23,7 +21,7 @@ Derive preview and download URLs when needed. Square and 4:5 crops, download for
 
 ```mermaid
 erDiagram
-  User ||--o{ Chat : owns
+  User ||--o{ Chat : creates
   User ||--o{ MonthlyUsage : has
   Chat ||--o{ Message : contains
   Chat ||--o{ Asset : contains
@@ -42,24 +40,25 @@ erDiagram
   Chat {
     uuid id PK
     text userId FK
+    text organizationId
     uuid selectedAssetId FK
   }
   Message {
     uuid id PK
     uuid chatId FK
-    text userId FK
+    text userId
   }
   Asset {
     uuid id PK
     uuid chatId FK
-    text userId FK
+    text userId
     uuid parentId FK
     uuid generationId FK
   }
   Generation {
     uuid id PK
     uuid chatId FK
-    text userId FK
+    text userId
     uuid messageId FK
     uuid sourceAssetId FK
   }
@@ -82,7 +81,7 @@ erDiagram
 
 ## 3 · Tables and rules
 
-Use UUIDs for app-generated IDs, text for Clerk IDs, and `timestamptz` for event times. All columns are required unless marked nullable. The signed-in server session supplies `userId` for every user-owned read and write. A private chat that is missing or belongs to someone else returns the same 404.
+Use UUIDs for app-generated IDs, text for Clerk IDs, and `timestamptz` for event times. All columns are required unless marked nullable. The authenticated Clerk session supplies the active context. Personal queries use the caller's `userId` and a null `organizationId`. Team queries use the active organization ID. The same 404 covers missing and inaccessible chats and resources.
 
 ### User
 
@@ -97,20 +96,22 @@ The user row anchors ownership without duplicating account details. The account 
 | Column | Type | Rule |
 |---|---|---|
 | `id` | UUID, primary key | Identifies the conversation. |
-| `userId` | text, foreign key | Owner in `User`. |
+| `userId` | text, foreign key | Creator in `User` and owner when the chat is Personal. |
+| `organizationId` | text, nullable | Owning Clerk organization. Null identifies a Personal chat. |
 | `title` | text | Default to the first prompt, shortened for the sidebar. |
 | `selectedAssetId` | UUID, nullable | Selected result in this chat. |
 | `createdAt` | timestamptz | Set when the first prompt is saved. |
 | `lastActivityAt` | timestamptz | Set when a user submission is accepted. Use it to order recent chats. |
 
-Create the chat and its first message in the same transaction. Opening New Chat starts a draft. A job finishing leaves the sidebar order anchored to the latest user submission. Index `(userId, lastActivityAt, id)` for the sidebar.
+Create the chat and its first message in the same transaction. Opening New Chat starts a draft. Order the sidebar by the latest user submission and index `(userId, lastActivityAt, id)` and `(organizationId, lastActivityAt, id)` for its two contexts.
 
 ### Message
 
 | Column | Type | Rule |
 |---|---|---|
 | `id` | UUID, primary key | Identifies one transcript entry. |
-| `chatId`, `userId` | UUID, text | Reference the owning `Chat` together. |
+| `chatId` | UUID, foreign key | The chat that owns this transcript entry. |
+| `userId` | text | The Clerk ID of the contributor. Look up the team's prompt author labels in Clerk. |
 | `role` | enum | `user` or `assistant`. Store an assistant row when the app produces substantive text. |
 | `action` | enum, nullable | `generate`, `edit`, `background`, or `remove` for user requests. Null for assistant text. |
 | `text` | text, nullable | A submitted user prompt is trimmed and capped at 500 characters. Generate and Edit require text. An action with fixed behavior may omit it. Assistant text must be nonempty. |
@@ -125,7 +126,8 @@ One Generate message groups the jobs for its variations. A retry uses that same 
 | Column | Type | Rule |
 |---|---|---|
 | `id` | UUID, primary key | AdPulse image reference. |
-| `chatId`, `userId` | UUID, text | Reference the owning `Chat` together. |
+| `chatId` | UUID, foreign key | The chat that owns this image. |
+| `userId` | text | The user who uploaded the image or initiated its generation. |
 | `kind` | enum | `upload` or `result`. |
 | `parentId` | UUID, nullable | Source image in the same chat. Required for a result. |
 | `generationId` | UUID, nullable, unique | Job that produced the result. Required for a result and must belong to the same chat. |
@@ -142,13 +144,14 @@ Create uploads with both `parentId` and `generationId` null. Create results with
 | Column | Type | Rule |
 |---|---|---|
 | `id` | UUID, primary key | Identifies one attempt to produce one image. |
-| `chatId`, `userId` | UUID, text | Reference the owning `Chat` together. |
+| `chatId` | UUID, foreign key | The chat that owns this job and its result. |
+| `userId` | text | The user who started this attempt and whose allowance pays for it. |
 | `messageId` | UUID, nullable | The originating message in the same chat. Preview-only jobs can omit it. |
 | `action` | enum | `generate`, `edit`, `background`, `remove`, or `fill`. |
 | `sourceAssetId` | UUID | The exact input image in the same chat. |
 | `providerInput` | text | The prompt or transformation instructions fixed when the job is queued. |
 | `status` | enum | `queued`, `running`, `succeeded`, or `failed`. |
-| `idempotencyKey` | text | Unique per user. Initial variation keys derive from the submission key and variation number. Each deliberate retry gets its own key. |
+| `idempotencyKey` | text | Unique per chat. Attempt keys identify the message, action or slot, and attempt number. Teammates retrying the same failed attempt resolve to one successor. |
 | `providerTaskId` | text, nullable | Provider's task ID when available. |
 | `error` | text, nullable | Short, safe reason for a failed job. |
 | `createdAt`, `startedAt`, `finishedAt` | timestamptz | Start and finish are nullable until their transitions. Terminal jobs have a finish time. |
@@ -180,7 +183,7 @@ For each paid request, conditionally increment `used` only if the resulting tota
 
 ### Same-chat references
 
-- `Message`, `Asset`, and `Generation` reference `Chat` by `(chatId, userId)`.
+- `Message`, `Asset`, and `Generation` reference `Chat.id` and inherit access through that parent.
 - `Chat` references its selection by `(selectedAssetId, id)` against `Asset(id, chatId)`. Validate that the selection is a result.
 - `Message` references its photo and its source ad by `(assetId, chatId)`. `Asset.parentId` and `Generation.sourceAssetId` use the same rule.
 - `Generation` references its message by `(messageId, chatId)`. `Asset` references its producing job by `(generationId, chatId)`.
@@ -190,9 +193,9 @@ For each paid request, conditionally increment `used` only if the resulting tota
 
 ### Submit a prompt or paid action
 
-1. **Network** — Authenticate the user and check ownership of the referenced chat and images. Confirm any new upload against the user's signed upload scope, the provider's image metadata, and the input limits.
+1. **Network** — Authenticate the user and check the session's active context against the referenced chat and images. Confirm any new upload against the uploader and active context, the provider's image metadata, and the input limits.
 2. **Transaction** — Ensure the local user exists. Create the chat and upload record if needed. Save a message for a new transcript entry or reuse the original on retry. Preview-only work can queue directly. Insert the queued jobs, conditionally increase the monthly counter, and append one charge entry per accepted job. Update the chat's activity time for an accepted user submission.
-3. If the counter update exceeds the limit, roll back the entire submission. If a request key already exists, return the original submission or job scoped to the same owner. An upload confirmed before the transaction can be left unreferenced if the write rolls back, so the upload plan needs a cleanup path.
+3. If the counter update exceeds the payer's limit, roll back the entire submission. An existing request key resolves to the original submission or attempt within the active context. An upload confirmed before the transaction can be left unreferenced if the write rolls back.
 
 ### Run or recover a job
 
@@ -203,7 +206,7 @@ For each paid request, conditionally increment `used` only if the resulting tota
 
 ### Display the Studio
 
-Read chats and messages by owner, then load their jobs and image references. Derive result and failure cards from job state. Load the current month's counter for the usage display. Cheap crops, downloads, and headline changes use the existing asset and cost zero credits.
+Read chats in the active context, then load their messages, jobs, and images. Team transcript prompts display their authors. Derive result and failure cards from job state. Cheap crops, downloads, and headline changes use the existing asset and cost zero credits.
 
 ## 5 · Versions
 
@@ -219,7 +222,7 @@ Read chats and messages by owner, then load their jobs and image references. Der
 |---|---|
 | Thin `User` row created with the first write | Ownership is explicit and Clerk stays authoritative. The first write must ensure the owner exists. |
 | Chat saved on the first prompt | The sidebar reflects submitted work. Draft recovery across sessions is outside this default. |
-| Composite ownership and same-chat references | Postgres rejects cross-chat links. Some foreign keys need supporting unique constraints. |
+| Chat ownership and same-chat references | Clerk authorizes a Personal or team context. Postgres rejects cross-chat links, while several users can contribute to the same chat. |
 | One asset table for uploads and results | The same fields and lineage can represent every image. Rules depend on asset kind. |
 | Separate `Generation`, `CreditEntry`, and `MonthlyUsage` | Job cleanup cannot erase a charge or refund, and concurrent submissions can enforce one monthly limit. Each charge or refund must update all three records atomically. |
 

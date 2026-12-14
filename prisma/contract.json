@@ -261,12 +261,10 @@
                 "nullable": false,
                 "on": {
                   "localFields": [
-                    "chatId",
-                    "userId"
+                    "chatId"
                   ],
                   "targetFields": [
-                    "id",
-                    "userId"
+                    "id"
                   ]
                 },
                 "to": {
@@ -389,6 +387,13 @@
                   }
                 }
               },
+              "organizationId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "selectedAssetId": {
                 "nullable": true,
                 "type": {
@@ -457,6 +462,9 @@
                 },
                 "lastActivityAt": {
                   "column": "lastActivityAt"
+                },
+                "organizationId": {
+                  "column": "organizationId"
                 },
                 "selectedAssetId": {
                   "column": "selectedAssetId"
@@ -709,12 +717,10 @@
                 "nullable": false,
                 "on": {
                   "localFields": [
-                    "chatId",
-                    "userId"
+                    "chatId"
                   ],
                   "targetFields": [
-                    "id",
-                    "userId"
+                    "id"
                   ]
                 },
                 "to": {
@@ -902,12 +908,10 @@
                 "nullable": false,
                 "on": {
                   "localFields": [
-                    "chatId",
-                    "userId"
+                    "chatId"
                   ],
                   "targetFields": [
-                    "id",
-                    "userId"
+                    "id"
                   ]
                 },
                 "to": {
@@ -1179,20 +1183,18 @@
               "foreignKeys": [
                 {
                   "index": {
-                    "name": "Asset_chatId_userId_idx_78a5fc80"
+                    "name": "Asset_chatId_idx_53965835"
                   },
                   "source": {
                     "columns": [
-                      "chatId",
-                      "userId"
+                      "chatId"
                     ],
                     "namespaceId": "public",
                     "tableName": "Asset"
                   },
                   "target": {
                     "columns": [
-                      "id",
-                      "userId"
+                      "id"
                     ],
                     "namespaceId": "public",
                     "tableName": "Chat"
@@ -1244,11 +1246,10 @@
               "indexes": [
                 {
                   "columns": [
-                    "chatId",
-                    "userId"
+                    "chatId"
                   ],
-                  "name": "Asset_chatId_userId_idx_78a5fc80",
-                  "prefix": "Asset_chatId_userId_idx",
+                  "name": "Asset_chatId_idx_53965835",
+                  "prefix": "Asset_chatId_idx",
                   "unique": false
                 },
                 {
@@ -1322,6 +1323,11 @@
                     "precision": 3
                   }
                 },
+                "organizationId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
                 "selectedAssetId": {
                   "codecId": "pg/uuid@1",
                   "dataType": "pg/uuid",
@@ -1381,6 +1387,16 @@
                 }
               ],
               "indexes": [
+                {
+                  "columns": [
+                    "organizationId",
+                    "lastActivityAt",
+                    "id"
+                  ],
+                  "name": "Chat_organizationId_lastActivityAt_id_idx_3ba48544",
+                  "prefix": "Chat_organizationId_lastActivityAt_id_idx",
+                  "unique": false
+                },
                 {
                   "columns": [
                     "selectedAssetId",
@@ -1644,20 +1660,18 @@
               "foreignKeys": [
                 {
                   "index": {
-                    "name": "Generation_chatId_userId_idx_78a5fc80"
+                    "name": "Generation_chatId_idx_53965835"
                   },
                   "source": {
                     "columns": [
-                      "chatId",
-                      "userId"
+                      "chatId"
                     ],
                     "namespaceId": "public",
                     "tableName": "Generation"
                   },
                   "target": {
                     "columns": [
-                      "id",
-                      "userId"
+                      "id"
                     ],
                     "namespaceId": "public",
                     "tableName": "Chat"
@@ -1709,11 +1723,10 @@
               "indexes": [
                 {
                   "columns": [
-                    "chatId",
-                    "userId"
+                    "chatId"
                   ],
-                  "name": "Generation_chatId_userId_idx_78a5fc80",
-                  "prefix": "Generation_chatId_userId_idx",
+                  "name": "Generation_chatId_idx_53965835",
+                  "prefix": "Generation_chatId_idx",
                   "unique": false
                 },
                 {
@@ -1771,14 +1784,14 @@
               "uniques": [
                 {
                   "columns": [
-                    "id",
-                    "chatId"
+                    "chatId",
+                    "idempotencyKey"
                   ]
                 },
                 {
                   "columns": [
-                    "userId",
-                    "idempotencyKey"
+                    "id",
+                    "chatId"
                   ]
                 }
               ]
@@ -1886,20 +1899,18 @@
               "foreignKeys": [
                 {
                   "index": {
-                    "name": "Message_chatId_userId_idx_78a5fc80"
+                    "name": "Message_chatId_idx_53965835"
                   },
                   "source": {
                     "columns": [
-                      "chatId",
-                      "userId"
+                      "chatId"
                     ],
                     "namespaceId": "public",
                     "tableName": "Message"
                   },
                   "target": {
                     "columns": [
-                      "id",
-                      "userId"
+                      "id"
                     ],
                     "namespaceId": "public",
                     "tableName": "Chat"
@@ -1961,11 +1972,10 @@
                 },
                 {
                   "columns": [
-                    "chatId",
-                    "userId"
+                    "chatId"
                   ],
-                  "name": "Message_chatId_userId_idx_78a5fc80",
-                  "prefix": "Message_chatId_userId_idx",
+                  "name": "Message_chatId_idx_53965835",
+                  "prefix": "Message_chatId_idx",
                   "unique": false
                 },
                 {
@@ -2150,7 +2160,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "0b97c8d202e7d0462414da46bd00d33b92fc9f7a9bc539500a2ee80fcf3af4a7"
+    "storageHash": "491744a68a7eebab84066704f0a42631482d6838786c5113b9978eae8ebcc409"
   },
   "requiredCapabilities": [
     "conn.interactiveTransactions",

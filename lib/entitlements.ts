@@ -5,5 +5,5 @@ import { monthlyGenerationLimits } from "./plans";
 
 export async function generationLimit() {
   const { has } = await auth();
-  return has({ plan: "pro" }) ? monthlyGenerationLimits.pro : monthlyGenerationLimits.free;
+  return has({ plan: "user:pro" }) ? monthlyGenerationLimits.pro : monthlyGenerationLimits.free;
 }

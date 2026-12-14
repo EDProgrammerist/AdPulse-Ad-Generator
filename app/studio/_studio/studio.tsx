@@ -1,17 +1,46 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useAuth } from "@clerk/nextjs";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/controls";
 import { exportImage } from "@/lib/data/studio/export-image";
 import type { Chat } from "@/lib/data/studio/types";
 import type { EditAction } from "@/lib/actions/ad-edits";
+import { studioContextHeader, studioContextKey } from "@/lib/studio/scope";
 import { Conversation } from "./conversation";
 import { ChatHistory, StudioHeader } from "./navigation";
 import { Preview } from "./results";
+import type { StudioFetch } from "./requests";
 import { useStudio } from "./use-studio";
 import styles from "./studio.module.css";
 
-export function Studio({ chats }: { chats: readonly Chat[] }) {
-  const studio = useStudio(chats);
+export function Studio({ chats, context, inTeam }: { chats: readonly Chat[]; context: string; inTeam: boolean }) {
+  const { getToken, isLoaded, userId, orgId } = useAuth();
+  const studioFetch: StudioFetch = useCallback(async (path, init) => {
+    const token = await getToken();
+    if (!token) throw new Error("Sign in again to use Studio.");
+    const headers = new Headers(init.headers);
+    headers.set("Authorization", `Bearer ${token}`);
+    headers.set(studioContextHeader, context);
+    return fetch(path, { ...init, headers });
+  }, [context, getToken]);
+
+  if (isLoaded && (!userId || studioContextKey({ userId, organizationId: orgId ?? null }) !== context)) {
+    return <div className={styles.shell}>
+      <p role="status">Your active team changed.</p>
+      <Button variant="secondary" type="button" onClick={() => window.location.reload()}>Reload Studio</Button>
+    </div>;
+  }
+  return <StudioWorkspace chats={chats} context={context} inTeam={inTeam} studioFetch={studioFetch} />;
+}
+
+function StudioWorkspace({ chats, context, inTeam, studioFetch }: {
+  chats: readonly Chat[];
+  context: string;
+  inTeam: boolean;
+  studioFetch: StudioFetch;
+}) {
+  const studio = useStudio(chats, context, inTeam, studioFetch);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [resizeChat, setResizeChat] = useState<string>();
   const [downloadChat, setDownloadChat] = useState<string>();
@@ -87,7 +116,7 @@ export function Studio({ chats }: { chats: readonly Chat[] }) {
       <main className={styles.layout} aria-label="AdPulse Studio">
         <ChatHistory chats={studio.chats} activeId={studio.chatId} open={historyOpen}
           onNew={newChat} onSelect={selectChat} />
-        <Conversation messages={studio.messages} selectedId={studio.selected?.id} selectedLabel={studio.selected?.label} action={studio.action}
+        <Conversation messages={studio.messages} context={context} selectedId={studio.selected?.id} selectedLabel={studio.selected?.label} action={studio.action}
           prompt={studio.draft.prompt} photo={studio.photo}
           error={studio.draft.error} uploading={studio.draft.uploading} saving={studio.draft.saving} pollErrors={studio.pollErrors}
           canSubmit={studio.canSubmit} resizing={resizing} promptRef={prompt}

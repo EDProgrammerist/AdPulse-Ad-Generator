@@ -21,6 +21,7 @@ export type Generation = { id: string; brief: Brief } & (
 export type Message = {
   id: string;
   role: "user" | "assistant";
+  author?: string;
   text: string;
   time: string;
   photo?: ProductPhoto;

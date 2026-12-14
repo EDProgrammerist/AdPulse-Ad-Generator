@@ -34,10 +34,10 @@ export const savedSubmission = z.object({
 
 export type StudioSubmission = z.infer<typeof studioSubmission>;
 
-export function draftImagePath(id: string) {
-  return `/api/studio/uploads/${id}`;
+export function draftImagePath(id: string, context: string) {
+  return `/api/studio/uploads/${id}?context=${encodeURIComponent(context)}`;
 }
 
-export function savedImagePath(id: string) {
-  return `/studio/assets/${id}`;
+export function savedImagePath(id: string, context: string) {
+  return `/studio/assets/${id}?context=${encodeURIComponent(context)}`;
 }

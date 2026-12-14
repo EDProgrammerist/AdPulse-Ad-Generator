@@ -4,6 +4,8 @@ import type { Models } from "@/prisma/contract.d";
 import { db } from "@/prisma/db";
 import type { StudioVariation, StudioVariations, VariationSlot } from "@/lib/studio/variations";
 import { isEditAction } from "@/lib/actions/ad-edits";
+import type { StudioScope } from "@/lib/studio/scope";
+import { lockStudioChat, readMessageChat, readOwnedChat } from "./scope";
 
 export type GenerationRow = Scalars<Models.public_Generation>;
 type AssetRow = Scalars<Models.public_Asset>;
@@ -91,37 +93,44 @@ export async function queueGenerationAttempts(tx: Transaction, source: Generatio
   }
 }
 
-export async function retryVariation(userId: string, id: string, limit: number) {
-  const { Generation } = db.orm.public;
-  const job = await Generation.where({ userId, id }).first();
-  const identity = job && readAttempt(job);
-  if (!job || !identity) return { status: "missing" } as const;
+export async function retryVariation(scope: StudioScope, job: GenerationRow, limit: number) {
+  const { userId } = scope;
+  const identity = readAttempt(job);
+  if (!identity) return { status: "missing" } as const;
   if (job.status !== "failed") return { status: "conflict" } as const;
 
   const { messageId, slot, attempt } = identity;
   const idempotencyKey = attemptKey(messageId, slot, attempt + 1);
-  try {
-    await db.transaction(async tx => {
-      if (await tx.orm.public.Generation.where({ userId, idempotencyKey }).first()) return;
-      await queueVariations(tx, { userId, messageId, chatId: job.chatId, sourceAssetId: job.sourceAssetId,
-        providerInput: job.providerInput }, new Date(), limit, [slot], attempt + 1);
-    });
-  } catch (error) {
-    if (!(isUniqueViolation(error) || error instanceof GenerationLimitError)
-      || !(await Generation.where({ userId, idempotencyKey }).first())) throw error;
-  }
-  return { status: "saved", messageId } as const;
+  return db.transaction(async tx => {
+    if (!await lockStudioChat(tx, scope, job.chatId)) return { status: "missing" } as const;
+    const { Generation, User } = tx.orm.public;
+    const existing = await Generation.where({ chatId: job.chatId, idempotencyKey }).first();
+    if (existing) return { status: "saved", messageId } as const;
+    await User.upsert({ create: { id: userId }, update: { id: userId } });
+    await queueVariations(tx, { userId, messageId, chatId: job.chatId, sourceAssetId: job.sourceAssetId,
+      providerInput: job.providerInput }, new Date(), limit, [slot], attempt + 1);
+    return { status: "saved", messageId } as const;
+  });
 }
 
-export async function readOwnedVariations(userId: string, messageId: string) {
+export async function readOwnedVariations(scope: StudioScope, messageId: string) {
   const { Generation, Asset } = db.orm.public;
-  const jobs = (await Generation.where({ userId, messageId }).all()).filter(readAttempt);
+  const chat = await readMessageChat(scope, messageId);
+  if (!chat) return null;
+  const jobs = (await Generation.where({ chatId: chat.id, messageId }).all()).filter(readAttempt);
   if (!jobs.length) return null;
   const ids = jobs.filter(job => job.status === "succeeded").map(job => job.id);
-  const assets = ids.length ? await Asset.where({ userId, chatId: jobs[0].chatId, kind: "result" })
+  const assets = ids.length ? await Asset.where({ chatId: chat.id, kind: "result" })
     .where(asset => asset.generationId.in(ids)).select("generationId", "id").all() : [];
   const variations = variationSnapshot(jobs, new Map(assets.map(asset => [asset.generationId, asset])));
   return variations ? { variations, jobs } : null;
+}
+
+export async function readOwnedGeneration(scope: StudioScope, id: string) {
+  const { Generation } = db.orm.public;
+  const reference = await Generation.where({ id }).select("chatId").first();
+  if (!reference || !await readOwnedChat(scope, reference.chatId)) return null;
+  return Generation.where({ id, chatId: reference.chatId }).first();
 }
 
 export function readGeneration(userId: string, id: string) {
@@ -148,7 +157,7 @@ export function completeGeneration(job: GenerationRow, image: Pick<AssetRow, "cl
     await Asset.create({ ...image, id: assetId, userId: job.userId, chatId: job.chatId, generationId: job.id,
       kind: "result", parentId: job.sourceAssetId, headline: null, createdAt: now });
     if (isEditAction(job.action)) {
-      await Chat.where({ userId: job.userId, id: job.chatId, selectedAssetId: job.sourceAssetId })
+      await Chat.where({ id: job.chatId, selectedAssetId: job.sourceAssetId })
         .updateAndCount({ selectedAssetId: assetId });
     }
   });

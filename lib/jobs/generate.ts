@@ -18,7 +18,7 @@ function logFailure(operation: string, id: string, error: unknown) {
 
 async function startOwnedGeneration(job: GenerationRow) {
   const { userId, id, sourceAssetId, chatId, providerInput, action } = job;
-  const photo = await db.orm.public.Asset.where({ userId, chatId, id: sourceAssetId, kind: action === "generate" ? "upload" : "result" }).first();
+  const photo = await db.orm.public.Asset.where({ chatId, id: sourceAssetId, kind: action === "generate" ? "upload" : "result" }).first();
   if (!photo) {
     await failGeneration(userId, id, "The source image is unavailable. Choose another image.");
     return;

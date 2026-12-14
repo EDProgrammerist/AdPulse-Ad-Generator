@@ -1,0 +1,51 @@
+.shell {
+  inline-size: min(100%, var(--size-768));
+  margin-inline: auto;
+  padding: var(--size-32) var(--size-16);
+  color: var(--color-ink);
+  font: var(--weight-regular) var(--size-16)/var(--size-24) var(--font-ui);
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-8);
+  min-block-size: var(--size-44);
+}
+.back:hover { text-decoration: underline; }
+.back svg { inline-size: var(--size-18); }
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-12);
+  margin-block: var(--size-12) var(--size-24);
+}
+.heading h1 { font: var(--weight-bold) var(--size-40)/var(--size-44) var(--font-ui); }
+.section {
+  display: grid;
+  gap: var(--size-12);
+  margin-block: var(--size-16);
+  padding: var(--size-16);
+  border: var(--size-1) solid var(--outline);
+  border-radius: var(--radius-panel);
+  background: var(--surface-paper);
+}
+.section h2 { font: var(--weight-semibold) var(--size-20)/var(--size-28) var(--font-ui); }
+.section > button { justify-self: start; }
+.list { display: grid; gap: var(--size-8); }
+.workspace.workspace, .invitation {
+  justify-content: space-between;
+  inline-size: 100%;
+  text-align: start;
+}
+.workspace.workspace[aria-current="true"] { background: var(--surface-mint); }
+.workspace span, .invitation span { min-inline-size: 0; overflow-wrap: anywhere; }
+.invitation {
+  display: flex;
+  align-items: center;
+  gap: var(--size-12);
+  border-block-start: var(--size-1) solid var(--rule);
+  padding-block-start: var(--size-8);
+}
+.error { color: var(--color-error); }

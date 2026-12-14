@@ -57,9 +57,9 @@ Never assume a version. Read `package.json` and `npm ls`, then the docs for thos
 
 Each kind of data has one source of truth. Ask before moving a responsibility.
 
-- **Identity.** Clerk owns it, with the themed `<SignIn />` and `<SignUp />`. `proxy.ts` is the optimistic gate with an allow list (`/sign-in`, `/sign-up`, `/pricing`). `requireUserId()` in `lib/auth.ts` is the real check, and it goes on the first line of every page, layout, route handler and server action. A thin `User` row (its id is the Clerk user id) is inserted with the first write, for foreign keys. Never copy email, name or plan.
-- **Plans.** Clerk Billing owns them. The plans are `free` and `pro`, and the Pro features are `four_variations`, `hd_download` and `full_history`. `lib/entitlements.ts` is the only code that knows plan keys, and it turns `has()` into numbers from `lib/plans.ts`. Everything else asks for entitlements.
-- **Data.** Postgres through Prisma 8, and not MongoDB, because the data is relational and credits need transactions, foreign keys and check constraints. The contract is `prisma/contract.prisma` and migrations are in `migrations/` (committed, and never edited once applied). There is one client, in `prisma/db.ts`. Queries live in `lib/data/`, and every function takes `userId`. The agreed model is `docs/data-model.md`. Change it only with the user, and with a migration.
+- **Identity.** Clerk owns users, sessions, and team membership and invitations. Organizations have optional membership so users can switch between Personal and teams. `proxy.ts` is the optimistic gate. `lib/auth.ts` checks sessions at protected entry points, and `requireStudioScope()` reads the verified active organization. Insert a thin `User` row on the first write. Resolve prompt author names from Clerk.
+- **Plans.** Clerk Billing owns the personal `free` and `pro` plans and Pro features `four_variations`, `hd_download`, and `full_history`. `lib/entitlements.ts` checks the user's plan even in a team. Each paid job uses the submitting or retrying user's allowance.
+- **Data.** Postgres through Prisma 8 owns relational data and credit transactions. The contract is `prisma/contract.prisma` and migrations are in `migrations/`. Applied migrations are immutable. The sole client is `prisma/db.ts`, data queries live in `lib/data/`, and the agreed model is `docs/data-model.md`. Change the model with owner approval and a migration.
 - **Images.** Cloudinary makes and stores every pixel. All calls are in `lib/cloudinary/`, and jobs only call its start, check and find. There is no fake image provider.
 - **Jobs.** `lib/jobs/` claims, starts, completes, fails and sweeps, and once billing is built it also reserves (the message first, then a conditional charge). The `Generation` table is the queue and the ledger. Jobs run in `after()` once the transaction commits and check Cloudinary every 2 s, and the studio polls a narrow route per message every 2 s.
 - **Actions.** `lib/actions/` maps each pill to its provider call and credit cost.
@@ -69,7 +69,7 @@ Each kind of data has one source of truth. Ask before moving a responsibility.
 
 Correctness rests on these. Never break one without asking. Every plan says which ones it touches.
 
-1. **Ownership.** Every read and write of user data filters by the caller's `userId`. Not yours and not found look the same, a 404.
+1. **Ownership.** Scope Studio access through the parent chat. Personal chats have a null organization ID and belong to the signed-in user. Team chats belong to the session's active Clerk organization. Keep each prompt's author and job's payer. Missing and inaccessible resources return the same 404.
 2. **Credits move only in a transaction**, together with the job rows they pay for. Use a conditional increment (`used + cost <= limit`), never read first and write later.
 3. **Idempotency.** Every paid job has a unique `idempotencyKey`. A repeat returns the existing job (catch the unique violation, SQL state 23505) and charges nothing.
 4. **Status moves forward only.** The order is queued, then running, then succeeded or failed. Each transition is a compare and set (`updateMany` with the expected status), and 0 rows means someone else did it. Failing refunds in the same transaction.
@@ -90,7 +90,7 @@ Correctness rests on these. Never break one without asking. Every plan says whic
 ## Rules
 
 - Secrets live in `.env` (ignored by git) and are named in `.env.example`. Only `NEXT_PUBLIC_` values reach the browser.
-- Every server action and route handler starts with `requireUserId()`, then validates input, then scopes by `userId`. Server actions are public endpoints.
+- Every protected server action and route handler starts with a session check, then validates input and scopes access. Studio uses `requireStudioScope()`. Send the tab's Clerk token and expected context for Studio fetches because tabs can have different active organizations. Server actions are public endpoints.
 - Prompts can be up to 500 characters. Uploads can be JPG, PNG or WebP up to 10 MB.
 - Raw SQL goes only through the `db.raw.sql` builder, and never from strings you join yourself.
 - Ask before adding a dependency or service, changing a schema that holds data, deleting data, resetting the database or deploying.

@@ -1,16 +1,17 @@
 import { z } from "zod";
-import { requireUserId } from "@/lib/auth";
+import { requireStudioScope } from "@/lib/auth";
 import { readPendingPhoto } from "@/lib/cloudinary/assets";
 import { deliverStudioImage, imageHeaders } from "@/lib/cloudinary/delivery";
+import { matchesStudioContext } from "@/lib/studio/scope";
 
-export async function GET(_request: Request, { params }: { params: Promise<{ uploadId: string }> }) {
-  const userId = await requireUserId();
-  if (process.env.NODE_ENV !== "development") return new Response(null, { status: 404, headers: imageHeaders });
+export async function GET(request: Request, { params }: { params: Promise<{ uploadId: string }> }) {
+  const scope = await requireStudioScope();
+  if (process.env.NODE_ENV !== "development" || !matchesStudioContext(request, scope)) return new Response(null, { status: 404, headers: imageHeaders });
   const id = z.uuid().safeParse((await params).uploadId);
   if (!id.success) return new Response(null, { status: 404, headers: imageHeaders });
 
   try {
-    const photo = await readPendingPhoto(userId, id.data);
+    const photo = await readPendingPhoto(scope, id.data);
     if (!photo) return new Response(null, { status: 404, headers: imageHeaders });
     return deliverStudioImage(photo.publicId, photo.format, photo.bytes);
   } catch (error) {

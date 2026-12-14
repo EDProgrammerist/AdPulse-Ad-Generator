@@ -34,10 +34,11 @@ export function VariationStrip({ variations, selectedId, label, onSelect }: {
 const placeholderState = { queued: "waiting", running: "loading", failed: "failed" } as const;
 const variationStatus = { queued: "Waiting", running: "Generating", succeeded: "Done", failed: "Failed" } as const;
 
-export function VariationTile({ variation, label: actionLabel, selectedId, onSelect, onRetry }: {
+export function VariationTile({ variation, label: actionLabel, selectedId, context, onSelect, onRetry }: {
   variation: StudioVariation;
   label?: string;
   selectedId?: string;
+  context: string;
   onSelect: (id: string) => void;
   onRetry: (attemptId: string) => Promise<void>;
 }) {
@@ -64,7 +65,7 @@ export function VariationTile({ variation, label: actionLabel, selectedId, onSel
         aria-label={`${label}: ${variationStatus[status]}`}>
         {variationStatus[status]}</span></p>
       {variation.status === "succeeded"
-        ? <SelectableMedia src={savedImagePath(variation.assetId)} label={`Preview ${label.toLowerCase()}`}
+        ? <SelectableMedia src={savedImagePath(variation.assetId, context)} label={`Preview ${label.toLowerCase()}`}
             selected={selectedId === variation.assetId} onSelect={() => onSelect(variation.assetId)} />
         : <div className={styles.variationPlaceholder} aria-hidden><MediaPlaceholder state={placeholderState[variation.status]}>
             {variationStatus[variation.status]}
